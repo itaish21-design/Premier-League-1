@@ -170,7 +170,7 @@ function picks(m){
   if(r>3.15)gl(1-cdf(r,2),"Over 2.5 in this game",(a,b)=>a+b>=3);
   else if(r>2.82)gl(1-cdf(r,1),"Over 1.5 in this game",(a,b)=>a+b>=2);
   else if(r<1.92)gl(cdf(r,2),"Under 2.5 in this game",(a,b)=>a+b<=2);
-  else if(r<2.33)gl(cdf(r,3),"Under 3.5 in this game",(a,b)=>a+b<=3);
+  else if(r<2.25)gl(cdf(r,3),"Under 3.5 in this game",(a,b)=>a+b<=3);
   else if(r<2.6)gl(cdf(r,4),"Under 4.5 in this game",(a,b)=>a+b<=4);
   if(m.btts>=.60)out.push({p:m.btts,t:"Both teams to score: YES",k:"BTTS",c:"",ev:(a,b)=>a>0&&b>0});
   else if(1-m.btts>=.60)out.push({p:1-m.btts,t:"Both teams to score: NO",k:"BTTS",c:"",ev:(a,b)=>!(a>0&&b>0)});
@@ -196,7 +196,7 @@ function renderPicks(){
       <div class="grid"><div><b>${m.res.toFixed(2)}</b>Over/Under result score</div><div><b>${pc(m.btts)}</b>BTTS YES</div><div><b>${pc(1-m.btts)}</b>BTTS NO</div></div>
     </details>
   </article>`).join("");
-  document.getElementById("tbl").innerHTML='<h2 class="th">Full slate</h2><div class="tw"><table><thead><tr><th>Kickoff</th><th>Match</th><th>H</th><th>A</th><th>OU score</th><th>Over/Under</th><th>BTTS</th><th>Home win</th><th>Draw</th><th>Away win</th><th>Winner</th><th>Win/draw</th></tr></thead><tbody>'+ALL.map(({m})=>`<tr><td>${KO[m.H][1]}</td><td>${m.H} vs ${m.A}</td><td>${m.lh.toFixed(2)}</td><td>${m.la.toFixed(2)}</td><td>${m.res.toFixed(2)}</td><td>${call(m)}</td><td>${m.btts>=.6?"YES "+pc(m.btts):1-m.btts>=.6?"NO "+pc(1-m.btts):"No call"}</td><td>${pc(m.pH)}</td><td>${pc(m.pD)}</td><td>${pc(m.pA)}</td><td>${m.pH>=.59?m.H+" "+pc(m.pH):m.pA>=.59?m.A+" "+pc(m.pA):"No call"}</td><td>${m.pH+m.pD>=.78?m.H+" "+pc(m.pH+m.pD):m.pA+m.pD>=.78?m.A+" "+pc(m.pA+m.pD):"No call"}</td></tr>`).join("")+'</tbody></table></div>';
+  document.getElementById("tbl").innerHTML='<h2 class="th">Full slate</h2><div class="tw"><table><thead><tr><th>Kickoff</th><th>Match</th><th>H</th><th>A</th><th>OU score</th><th>Over/Under</th><th>BTTS</th><th>Home win</th><th>Draw</th><th>Away win</th><th>Winner</th><th>Win/draw</th></tr></thead><tbody>'+ALL.map(({m})=>`<tr><td>${KO[m.H][1]}</td><td>${m.H} vs ${m.A}</td><td>${m.lh.toFixed(2)}</td><td>${m.la.toFixed(2)}</td><td>${m.res.toFixed(2)}</td><td>${call(m)}</td><td>${m.btts>=.6?"YES "+pc(m.btts):1-m.btts>=.6?"NO "+pc(1-m.btts):"No call"}</td><td>${m.pH}</td><td>${m.pD}</td><td>${m.pA}</td><td>${m.pH>=.59?m.H+" "+pc(m.pH):m.pA>=.59?m.A+" "+pc(m.pA):"No call"}</td><td>${m.pH+m.pD>=.78?m.H+" "+pc(m.pH+m.pD):m.pA+m.pD>=.78?m.A+" "+pc(m.pA+m.pD):"No call"}</td></tr>`).join("")+'</tbody></table></div>';
 }
 
 const DEF={carry:0,odds:{"Man United|Over 1.5 in this game":"1.16","Man United|Both teams to score: YES":"1.50","Man United|Brentford to win":"2.90","Ipswich|Over 1.5 in this game":"1.16","Ipswich|Both teams to score: YES":"1.50","Man United|Over 2.5 in this game":"1.57","Ipswich|Over 2.5 in this game":"1.57","Everton|Under 4.5 in this game":"1.20","Fulham|Under 4.5 in this game":"1.14","Sunderland|Under 2.5 in this game":"1.80","Leeds|Leeds to win":"1.45","Leeds|Leeds to win or draw":"1.11","Everton|Liverpool to win":"1.75","Everton|Liverpool to win or draw":"1.18","Brighton|Over 1.5 in this game":"1.16","Brighton|Brighton to win":"1.57","Brighton|Brighton to win or draw":"1.16","Sunderland|Under 3.5 in this game":"1.33","Sunderland|Both teams to score: NO":"1.95","Sunderland|Tottenham to win or draw":"1.25"},scores:{"Nottm Forest":["3","2"]}};
