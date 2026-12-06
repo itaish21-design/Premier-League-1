@@ -184,7 +184,6 @@ const call=m=>{const r=m.res;return r>3.15?"Over 2.5":r>2.82?"Over 1.5":r<1.92?"
 
 const resTag=(m,x)=>{const f=GD&&GD.final&&GD.final[m.H];if(!f)return"";const w=x.ev(+f[0],+f[1]);return `<span class="res ${w?"w":"l"}" style="order:9;margin-left:auto">${w?"Won":"Lost"}</span>`};
 function renderPicks(){
-  
   const withP=ALL.filter(r=>r.pk.length),total=withP.reduce((s,r)=>s+r.pk.length,0);
   document.getElementById("stat").textContent=total+" picks across "+withP.length+" of "+ALL.length+" matches";
   document.getElementById("list").innerHTML=ALL.filter(r=>r.pk.length).map(({m,pk})=>`
@@ -200,29 +199,19 @@ function renderPicks(){
   document.getElementById("tbl").innerHTML='<h2 class="th">Full slate</h2><div class="tw"><table><thead><tr><th>Kickoff</th><th>Match</th><th>H</th><th>A</th><th>OU score</th><th>Over/Under</th><th>BTTS</th><th>Home win</th><th>Draw</th><th>Away win</th><th>Winner</th><th>Win/draw</th></tr></thead><tbody>'+ALL.map(({m})=>`<tr><td>${KO[m.H][1]}</td><td>${m.H} vs ${m.A}</td><td>${m.lh.toFixed(2)}</td><td>${m.la.toFixed(2)}</td><td>${m.res.toFixed(2)}</td><td>${call(m)}</td><td>${m.btts>=.6?"YES "+pc(m.btts):1-m.btts>=.6?"NO "+pc(1-m.btts):"No call"}</td><td>${pc(m.pH)}</td><td>${pc(m.pD)}</td><td>${pc(m.pA)}</td><td>${m.pH>=.59?m.H+" "+pc(m.pH):m.pA>=.59?m.A+" "+pc(m.pA):"No call"}</td><td>${m.pH+m.pD>=.78?m.H+" "+pc(m.pH+m.pD):m.pA+m.pD>=.78?m.A+" "+pc(m.pA+m.pD):"No call"}</td></tr>`).join("")+'</tbody></table></div>';
 }
 
-// ---- Profit tracker ----
 const DEF={carry:0,odds:{"Man United|Over 1.5 in this game":"1.16","Man United|Both teams to score: YES":"1.50","Man United|Brentford to win":"2.90","Ipswich|Over 1.5 in this game":"1.16","Ipswich|Both teams to score: YES":"1.50","Man United|Over 2.5 in this game":"1.57","Ipswich|Over 2.5 in this game":"1.57","Everton|Under 4.5 in this game":"1.20","Fulham|Under 4.5 in this game":"1.14","Sunderland|Under 2.5 in this game":"1.80","Leeds|Leeds to win":"1.45","Leeds|Leeds to win or draw":"1.11","Everton|Liverpool to win":"1.75","Everton|Liverpool to win or draw":"1.18","Brighton|Over 1.5 in this game":"1.16","Brighton|Brighton to win":"1.57","Brighton|Brighton to win or draw":"1.16","Sunderland|Under 3.5 in this game":"1.33","Sunderland|Both teams to score: NO":"1.95","Sunderland|Tottenham to win or draw":"1.25"},scores:{"Nottm Forest":["3","2"]}};
 const X=(iso,lab,pairs)=>pairs.map(p=>[p[0],p[1],iso,lab]);
-// Real Premier League fixtures, kickoff in Israel time (UK time + 2h). Subject to change.
 const FX13=[...X("2026-12-01T22:00","Tue 1 Dec · 22:00",[["Coventry","Ipswich"]]),...X("2026-12-02T21:30","Wed 2 Dec · 21:30",[["Chelsea","Crystal Palace"],["Hull City","Nottm Forest"],["Liverpool","Sunderland"],["Man City","Leeds"]]),...X("2026-12-02T22:15","Wed 2 Dec · 22:15",[["Bournemouth","Brighton"],["Aston Villa","Everton"],["Brentford","Arsenal"],["Newcastle","Man United"]]),...X("2026-12-03T22:00","Thu 3 Dec · 22:00",[["Tottenham","Fulham"]])];
 const FX14=[...X("2026-12-05T14:30","Sat 5 Dec · 14:30",[["Chelsea","Liverpool"]]),...X("2026-12-05T17:00","Sat 5 Dec · 17:00",[["Aston Villa","Crystal Palace"],["Bournemouth","Hull City"],["Man United","Coventry"],["Leeds","Ipswich"]]),...X("2026-12-05T19:30","Sat 5 Dec · 19:30",[["Nottm Forest","Brighton"]]),...X("2026-12-05T22:00","Sat 5 Dec · 22:00",[["Brentford","Man City"]]),...X("2026-12-06T16:00","Sun 6 Dec · 16:00",[["Everton","Fulham"],["Newcastle","Sunderland"]]),...X("2026-12-06T18:30","Sun 6 Dec · 18:30",[["Tottenham","Arsenal"]])];
 const FX15=[...X("2026-12-12T17:00","Sat 12 Dec · 17:00",[["Fulham","Brentford"],["Ipswich","Newcastle"],["Liverpool","Leeds"]]),...X("2026-12-12T19:30","Sat 12 Dec · 19:30",[["Man City","Chelsea"]]),...X("2026-12-13T16:00","Sun 13 Dec · 16:00",[["Arsenal","Bournemouth"],["Brighton","Everton"],["Sunderland","Nottm Forest"]]),...X("2026-12-13T18:30","Sun 13 Dec · 18:30",[["Coventry","Aston Villa"]]),...X("2026-12-13T21:00","Sun 13 Dec · 21:00",[["Crystal Palace","Man United"]]),...X("2026-12-14T22:00","Mon 14 Dec · 22:00",[["Hull City","Tottenham"]])];
-// European league-phase results (oldest first). 7% of a European club’s attack and defence rating comes from Europe:
-// latest 2 matchdays 60%, earlier matchdays 40%.
 const EU={"Liverpool":[[2,1],[6,3],[4,3],[2,3],[3,0]],"Arsenal":[[1,0],[3,0],[2,2],[2,1],[1,1]],"Man City":[[2,0],[2,4],[5,1],[3,2],[2,2]],"Aston Villa":[[3,2],[6,0],[3,1],[0,3],[0,1]],"Man United":[[4,0],[0,2],[1,4],[3,2],[2,2]],"Bournemouth":[[2,1],[3,0],[3,0],[3,1],[2,1]],"Crystal Palace":[[4,0],[2,3],[2,2],[1,1],[2,1]],"Sunderland":[[1,0],[2,1],[1,1],[0,2],[1,1]],"Brighton":[[4,0],[0,0],[1,0],[4,0]]};
 const EURO12=Object.fromEntries(Object.entries(EU).map(([t,g])=>{const r=g.slice(-2),e=g.slice(0,-2),s=(x,i)=>x.reduce((p,y)=>p+y[i],0);return[t,{a:.6*s(r,0)/2+.4*s(e,0)/e.length,d:.6*s(r,1)/2+.4*s(e,1)/e.length}]}));
 const EV={h:(a,b)=>a>b,a:(a,b)=>b>a,o:(a,b)=>a+b>=3,y:(a,b)=>a>0&&b>0,n:(a,b)=>!(a>0&&b>0),o1:(a,b)=>a+b>=2,u2:(a,b)=>a+b<=2,u4:(a,b)=>a+b<=4,dA:(a,b)=>b>=a};
-// ---- Gameweek 13 data (stats after matchweek 12) ----
-// Team: [GF, GA, last-5 GF, last-5 GA, last-3 venue GF, last-3 venue GA]
 const T13={"Chelsea":[22,23,5,10,3,6],"Crystal Palace":[14,30,3,15,2,10],"Brighton":[26,10,3,5,1,4],"Bournemouth":[20,15,11,2,6,0],"Newcastle":[16,18,6,4,2,4],"Man United":[14,27,4,17,1,7],"Ipswich":[17,24,6,11,4,7],"Coventry":[13,24,7,10,6,4],"Liverpool":[19,11,10,3,6,0],"Sunderland":[8,19,2,5,1,3],"Brentford":[24,11,11,3,9,0],"Arsenal":[17,7,7,2,5,2],"Man City":[22,14,6,9,4,4],"Leeds":[17,9,8,3,4,4],"Hull City":[16,13,8,6,5,3],"Nottm Forest":[12,17,7,9,1,5],"Aston Villa":[16,19,9,8,3,2],"Everton":[13,15,5,8,1,6],"Tottenham":[14,11,8,1,4,1],"Fulham":[12,15,5,5,3,4]};
-// [home, away, H2H played, H2H goals home side, H2H goals away side]
 const F13=[["Coventry","Ipswich",5,3,13],["Man City","Leeds",4,11,4],["Hull City","Nottm Forest",0,0,0],["Liverpool","Sunderland",2,2,1],["Chelsea","Crystal Palace",8,12,5],["Newcastle","Man United",9,15,8],["Bournemouth","Brighton",8,9,15],["Brentford","Arsenal",9,6,17],["Aston Villa","Everton",9,14,7],["Tottenham","Fulham",9,10,13]];
 const KO13={"Coventry":["2026-12-01T22:00","Tue 1 Dec · 22:00"],"Chelsea":["2026-12-02T21:30","Wed 2 Dec · 21:30"],"Hull City":["2026-12-02T21:30","Wed 2 Dec · 21:30"],"Liverpool":["2026-12-02T21:30","Wed 2 Dec · 21:30"],"Man City":["2026-12-02T21:30","Wed 2 Dec · 21:30"],"Bournemouth":["2026-12-02T22:15","Wed 2 Dec · 22:15"],"Aston Villa":["2026-12-02T22:15","Wed 2 Dec · 22:15"],"Brentford":["2026-12-02T22:15","Wed 2 Dec · 22:15"],"Newcastle":["2026-12-02T22:15","Wed 2 Dec · 22:15"],"Tottenham":["2026-12-03T22:00","Thu 3 Dec · 22:00"]};
-// Match-week 12 results for teams whose MW12 game was not yet in GAMES12 (goals for, against)
 const MW12={"Arsenal":[2,2],"Man City":[2,2],"Everton":[1,1],"Liverpool":[1,1],"Brighton":[0,1],"Newcastle":[1,0],"Crystal Palace":[2,3],"Hull City":[3,2],"Fulham":[1,2],"Bournemouth":[2,1],"Sunderland":[0,2],"Tottenham":[2,0]};
 
-// Finished games: official final scores (locked) and the tips as they were recommended before kickoff (frozen).
-// Every team’s league results, newest first: [goals for, goals against]. MW7 for six teams was blank in the source and was filled from the season totals.
 const GAMES12={"Arsenal":[[2,2],[1,0],[1,0],[2,0],[1,0],[2,1],[0,3],[2,0],[2,1],[1,0],[3,0]],"Aston Villa":[[2,2],[0,0],[4,4],[1,1],[2,1],[1,0],[2,2],[3,2],[1,2],[0,0],[0,1],[0,4]],"Bournemouth":[[2,0],[2,1],[2,0],[3,0],[2,0],[1,5],[0,1],[2,2],[2,2],[1,1],[1,2]],"Brentford":[[4,0],[4,0],[0,2],[2,0],[1,1],[1,2],[2,2],[3,0],[2,2],[1,1],[1,1],[3,0]],"Brighton":[[0,2],[2,0],[1,0],[0,2],[5,0],[2,0],[3,0],[5,0],[1,1],[3,4],[4,0]],"Chelsea":[[2,3],[1,4],[0,1],[2,0],[0,2],[2,0],[5,1],[0,3],[2,2],[1,2],[4,3],[3,2]],"Coventry":[[0,3],[3,2],[1,3],[3,1],[0,1],[1,3],[4,1],[1,0],[0,5],[0,1],[0,1],[0,3]],"Crystal Palace":[[2,3],[1,3],[0,2],[0,2],[0,5],[3,1],[0,0],[2,3],[3,2],[1,4],[0,2]],"Everton":[[0,4],[3,1],[1,0],[0,2],[0,2],[2,2],[1,0],[0,0],[2,2],[1,1],[2,0]],"Fulham":[[1,1],[1,1],[1,1],[1,0],[1,0],[1,2],[1,1],[0,0],[2,3],[0,1],[2,3]],"Hull City":[[2,0],[0,1],[2,2],[1,1],[0,1],[2,2],[1,2],[2,2],[0,0],[1,0],[2,0]],"Ipswich":[[2,2],[0,2],[1,2],[2,2],[1,1],[2,3],[2,1],[0,1],[3,2],[0,2],[2,5],[2,1]],"Leeds":[[3,0],[4,1],[1,0],[0,2],[0,0],[1,1],[1,2],[0,0],[4,1],[1,1],[1,1],[1,0]],"Liverpool":[[4,0],[3,1],[0,1],[2,0],[2,1],[0,3],[1,0],[0,0],[2,0],[2,2],[2,2]],"Man City":[[1,1],[1,3],[0,1],[1,2],[3,2],[3,0],[5,3],[1,0],[1,0],[4,1],[2,1]],"Man United":[[0,4],[0,4],[4,4],[0,2],[0,3],[1,1],[1,1],[1,1],[0,1],[2,2],[5,2],[0,2]],"Newcastle":[[2,2],[1,1],[0,1],[2,0],[0,1],[1,4],[2,1],[1,4],[2,2],[2,0],[2,2]],"Nottm Forest":[[3,2],[0,2],[3,1],[0,2],[1,1],[0,1],[1,3],[0,1],[2,1],[0,0],[2,2],[0,1]],"Sunderland":[[0,0],[1,0],[1,3],[0,0],[0,2],[0,2],[3,5],[0,2],[1,1],[1,0],[1,2]],"Tottenham":[[2,0],[0,1],[2,0],[2,0],[3,1],[1,1],[2,3],[0,0],[0,0],[0,2],[0,3]]};
 const GAMES13=Object.fromEntries(Object.entries(GAMES12).map(([t,g])=>[t,MW12[t]?[MW12[t],...g]:g]));
 const GWS={12:{T:T12,F:F12,KO:KO12,games:GAMES12,euro:EURO12,fat:["Liverpool","Aston Villa","Man United","Bournemouth"],final:{"Nottm Forest":["3","2"],"Leeds":["3","0"],"Man United":["0","4"],"Ipswich":["2","2"],"Everton":["1","1"],"Brighton":["0","1"],"Crystal Palace":["2","3"],"Fulham":["1","2"],"Sunderland":["0","2"],"Arsenal":["2","2"]},frozen:{"Nottm Forest":[],"Leeds":[{p:.64,t:"Leeds to win",k:"Match winner",c:"",ev:EV.h}],"Man United":[{p:.63,t:"Both teams to score: YES",k:"BTTS",c:"",ev:EV.y},{p:.58,t:"Brentford to win",k:"Match winner",c:"",ev:EV.a},{p:.57,d:"3.24",t:"Over 2.5 in this game",k:"Goal line (result score)",c:"",ev:EV.o}],"Ipswich":[{p:.64,t:"Both teams to score: YES",k:"BTTS",c:"",ev:EV.y},{p:.56,d:"3.22",t:"Over 2.5 in this game",k:"Goal line (result score)",c:"",ev:EV.o}],"Everton":[{p:.63,t:"Liverpool to win",k:"Match winner",c:"",ev:EV.a},{p:.9,d:"2.56",t:"Under 4.5 in this game",k:"Goal line (result score)",c:"",ev:EV.u4}],"Brighton":[{p:.73,t:"Brighton to win",k:"Match winner",c:"",ev:EV.h},{p:.8,d:"3.00",t:"Over 1.5 in this game",k:"Goal line (result score)",c:"",ev:EV.o1}],"Sunderland":[{p:.82,t:"Tottenham to win or draw",k:"Double chance",c:"",ev:EV.dA},{p:.64,t:"Both teams to score: NO",k:"BTTS",c:"",ev:EV.n},{p:.7,d:"1.91",t:"Under 2.5 in this game",k:"Goal line (result score)",c:"",ev:EV.u2}],"Fulham":[{p:.9,d:"2.53",t:"Under 4.5 in this game",k:"Goal line (result score)",c:"",ev:EV.u4}],"Crystal Palace":[],"Arsenal":[]},odds:DEF.odds,scores:DEF.scores,played:11},13:{T:T13,F:F13,KO:KO13,games:GAMES13,euro:EURO12,fat:[],final:{"Coventry":["2","0"],"Man City":["2","0"],"Hull City":["1","1"],"Liverpool":["2","1"],"Chelsea":["2","1"],"Newcastle":["2","1"],"Bournemouth":["0","0"],"Brentford":["1","1"],"Aston Villa":["2","1"],"Tottenham":["1","1"]},bb:{"Coventry":{legs:["Both teams to score: YES","Over 2.5 in this game"],odds:"1.93"},"Hull City":{legs:["Hull City to win or draw","Under 4.5 in this game"],odds:"2.06"},"Liverpool":{legs:["Liverpool to win","Under 3.5 in this game","Both teams to score: NO"],odds:"3.10"},"Chelsea":{legs:["Chelsea to win or draw","Over 2.5 in this game","Both teams to score: YES"],odds:"2.29"},"Aston Villa":{legs:["Aston Villa to win or draw","Under 4.5 in this game"],odds:"1.61"},"Tottenham":{legs:["Tottenham to win or draw","Under 3.5 in this game"],odds:"1.88"}},odds:{"Coventry|Both teams to score: YES":"1.57","Coventry|Over 2.5 in this game":"1.66","Hull City|Hull City to win or draw":"1.90","Chelsea|Chelsea to win or draw":"1.18","Hull City|Hull City to win":"3.90","Hull City|Under 4.5 in this game":"1.11","Liverpool|Liverpool to win":"1.30","Liverpool|Both teams to score: NO":"1.90","Liverpool|Under 3.5 in this game":"1.57","Chelsea|Chelsea to win":"1.55","Chelsea|Both teams to score: YES":"1.57","Chelsea|Over 2.5 in this game":"1.50","Newcastle|Newcastle to win":"2.20","Bournemouth|Under 4.5 in this game":"1.16","Aston Villa|Aston Villa to win or draw":"1.25","Aston Villa|Under 4.5 in this game":"1.16","Tottenham|Tottenham to win or draw":"1.22","Tottenham|Under 3.5 in this game":"1.44"},scores:{},played:12}};
@@ -231,7 +220,6 @@ let ST=DEF;
 function loadST(){const d=GD||{};let s={};try{s=JSON.parse(localStorage.getItem(SK())||"{}")}catch(e){}mig(s);ST=Object.assign({carry:0},s,{odds:Object.assign({},d.odds,s.odds),scores:Object.assign({},d.scores,s.scores,d.final)});for(const k in (d.odds||{}))if(!oddsOk(ST.odds[k])&&oddsOk(d.odds[k]))ST.odds[k]=d.odds[k]}
 const save=()=>{try{localStorage.setItem(SK(),JSON.stringify(ST))}catch(e){}};
 
-// Odds: a bet that already has odds is locked. A bet without odds can be typed, then confirmed with the button; once confirmed the odds are locked.
 const oddsOk=v=>v!==undefined&&v!==""&&parseFloat(v)>1;
 function oddsCell(id){
   const v=ST.odds[id];
@@ -239,7 +227,6 @@ function oddsCell(id){
   return `<label class="k">Odds <input class="in" data-o="${id}" type="number" step="0.01" min="1" value="${(ST.draft&&ST.draft[id])||""}"> <button type="button" class="in" style="width:auto;cursor:pointer" data-c="${id}">Confirm</button></label>`;
 }
 function renderTrack(){
-  
   const el=document.getElementById("trk");
   const ms=ALL;let i=0;
   el.innerHTML=ms.map(({m,pk})=>{const sc=ST.scores[m.H]||["",""];return `<article class="match"><div class="dt">${KO[m.H][1]}</div><div class="mh"><h2>${badge(m.H)}${m.H} <em>vs</em> ${badge(m.A)}${m.A}</h2><span>Final score <input class="in s" data-s="${m.H}" data-i="0" inputmode="numeric" value="${sc[0]}" aria-label="${m.H} goals"> – <input class="in s" data-s="${m.H}" data-i="1" inputmode="numeric" value="${sc[1]}" aria-label="${m.A} goals"></span></div>${pk.length?`<div class="picks">${pk.map(x=>{const id=m.H+"|"+x.t,n=i++;return `<div class="pick ${x.c}"><div class="grow"><div class="t">${x.t}</div><div class="k">${x.k}</div></div>${oddsCell(id)}<span class="res" id="r${n}">Pending</span><b id="p${n}"></b></div>`}).join("")}</div>`:'<div class="none">No tip for this match. Nothing added to profit.</div>'}</article>`}).join("")||'<p class="sub">No tips this gameweek.</p>';
@@ -288,10 +275,6 @@ document.addEventListener("input",e=>{
   save();updateTrack();updateBuilders();updateResults();
 });
 
-
-
-// ---- Results ----
-
 const CAT={"Match winner":"Winners","BTTS":"BTTS","Goal line (result score)":"Goal lines","Double chance":"Double chance"};
 const got=k=>{const s=ST.scores[k]||[];return s[0]!==""&&s[1]!==""&&s[0]!=null&&s[1]!=null};
 function renderResults(){
@@ -319,14 +302,11 @@ function route(){
   ["picks","tracker","builders","results"].forEach(k=>document.getElementById("n-"+k).className=k==v?"on":"");
 }
 window.addEventListener("hashchange",route);
-// ---- Bet builders: every tip of a match combined, all must hit ----
-// ---- Profit on time: start at 100%, every week the whole bankroll is staked equally on that week’s bets, so it grows by that week’s ROI ----
 const pct=v=>(v>0?"+":"")+(v*100).toFixed(1)+"%";
 const cs=v=>v>.00005?"gain":v<-.00005?"loss":"";
 function potRows(fn){let f=1;return Object.keys(GWS).map(Number).sort((a,b)=>a-b).filter(k=>!GWS[k].pending).map(k=>{const s=fn(k),roi=s.settled?s.profit/s.settled*(s.bets?s.settled/s.bets:1):0;f*=1+roi;return{k,s,roi,f}})}
 function renderPot(id,fn){const r=potRows(fn);document.getElementById(id).innerHTML='<table><thead><tr><th>Gameweek</th><th>ROI</th><th>Bankroll</th><th>Profit on time</th></tr></thead><tbody>'+r.map(x=>`<tr${x.k==GW?' style="font-weight:700"':""}><td>GW ${x.k}</td><td class="${cs(x.roi)}">${pct(x.roi)}</td><td>${(x.f*100).toFixed(1)}%</td><td class="${cs(x.f-1)}">${pct(x.f-1)}</td></tr>`).join("")+'</tbody></table>';return r.length?r[r.length-1].f-1:0}
 const fmt2=v=>(v>0?"+":"")+v.toFixed(2);
-// Odds given for a builder only apply while the match still has exactly those tips; if the tips change, the odds stay blank.
 const bbPreset=(gd,m,pk)=>{const b=gd.bb&&gd.bb[m.H];return b&&pk.length>=2&&pk.length==b.legs.length&&b.legs.every(t=>pk.some(x=>x.t==t))?b.odds:""};
 const bbKey=(m,pk)=>"BB|"+m.H+"|"+pk.map(x=>x.t).join("+");
 const bbHit=(pk,sc)=>pk.every(x=>x.ev(+sc[0],+sc[1]));
@@ -360,14 +340,10 @@ function updateBuilders(){
   document.getElementById("bseason").innerHTML='<table><thead><tr><th>Gameweek</th><th>Builders</th><th>Settled</th><th>Won</th><th>Hit rate</th><th>Profit</th><th>Season total</th></tr></thead><tbody>'+wk+'</tbody></table>';
   document.getElementById("bsum").innerHTML=`<div><b class="${cl(cum)}">${fmt2(cum)}</b>Builder season profit (units)</div><div><b class="${cl(profit)}">${fmt2(profit)}</b>This gameweek</div><div><b class="${cs(window.POTB||0)}">${pct(window.POTB||0)}</b>Profit on time (weekly ROI compounded)</div><div><b>${settled}/${ms.length}</b>Builders settled</div><div><b>${settled?Math.round(won/settled*100)+"%":"–"}</b>Hit rate</div><div><b>${settled?(profit/settled*100>0?"+":"")+(profit/settled*100).toFixed(0)+"%":"–"}</b>ROI this gameweek (profit ÷ staked)</div>`;
 }
-// Score boxes open 2h15 after kickoff (Israel time) and stay locked once the official final is recorded.
 function applyLocks(){document.querySelectorAll("[data-s]").forEach(q=>{const h=q.dataset.s,fin=GD&&GD.final&&GD.final[h],ko=GD&&GD.KO&&GD.KO[h]?new Date(GD.KO[h][2]||(GD.KO[h][0]+"+02:00")).getTime()+135*60000:0;q.disabled=!!fin||Date.now()<ko;q.title=fin?"Final result, locked":Date.now()<ko?"Opens 2h15 after kickoff":""});document.querySelectorAll('[data-o^="BB|"]').forEach(q=>{const h=q.dataset.o.split("|")[1],fin=GD&&GD.final&&GD.final[h];q.disabled=!!fin;q.title=fin?"Bet builder odds are locked once the match is final":""})}
-// Gameweeks 14+ are loaded from /api/gameweek (football-data.org). Gameweeks 12 and 13 stay as the saved record.
-// Bets for a gameweek open 2h15 after the last match of the previous gameweek kicks off (server sends unlockAt). Until then it shows a waiting message.
 function lockedNow(g){if(!g||!g.unlockAt)return false;const u=Date.parse(g.unlockAt);return Date.now()<u||(g.generatedAt&&Date.parse(g.generatedAt)<u)}
 function refreshLocks(){for(const k of Object.keys(GWS)){const g=GWS[k];if(g&&g.unlockAt)g.pending=lockedNow(g)}}
-// Confirmed odds (read off the bookmaker slip) for gameweeks that load from the server. They are locked: they can't be edited on the site.
-const OV15="Over 1.5 in this game",OV25="Over 2.5 in this game",UN45="Under 4.5 in this game",BTTS="Both teams to score: YES";
+const OV15="Over 1.5 in this game",OV25="Over 2.5 in this game",UN35="Under 3.5 in this game",UN45="Under 4.5 in this game",BTTS="Both teams to score: YES";
 const GW_PRESET={14:{
   odds:{
     ["Chelsea|"+OV15]:"1.16",["Chelsea|"+BTTS]:"1.47",
@@ -419,10 +395,8 @@ function setGW0(n){
 document.getElementById("gw").addEventListener("change",e=>setGW(+e.target.value));
 let g0=13;try{g0=+localStorage.getItem("pledge-gw2")||13}catch(e){}
 document.getElementById("gw").value=g0;setGW(g0);route();setInterval(applyLocks,60000);
-// Every 30 seconds: when a waiting gameweek's opening time has passed, fetch its fresh stats and show the bets.
 setInterval(async()=>{for(const k of Object.keys(GWS)){const g=GWS[k];if(!(g&&g.unlockAt&&g.pending)||Date.now()<Date.parse(g.unlockAt))continue;try{sessionStorage.removeItem("plgw"+k)}catch(e){}
   if(+k===GW){try{const d=await fetchGW(GW);if(d&&!lockedNow(d)){GWS[k]=d;setGW0(GW)}}catch(e){}}else delete GWS[k]}},30000);
-// Every 2 minutes, check whether a result has been locked in or a kickoff moved (only re-draws when something changed).
 setInterval(async()=>{if(GW<14||!GWS[GW])return;try{try{sessionStorage.removeItem("plgw"+GW)}catch(e){}const d=await fetchGW(GW);
   if(JSON.stringify(d.final)!==JSON.stringify(GWS[GW].final)||JSON.stringify(d.KO)!==JSON.stringify(GWS[GW].KO)){Object.assign(GWS[GW],{final:d.final,KO:d.KO});setGW0(GW)}}catch(e){}},120000);
 </script>
