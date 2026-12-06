@@ -170,7 +170,7 @@ function picks(m){
   if(r>3.15)gl(1-cdf(r,2),"Over 2.5 in this game",(a,b)=>a+b>=3);
   else if(r>2.82)gl(1-cdf(r,1),"Over 1.5 in this game",(a,b)=>a+b>=2);
   else if(r<1.92)gl(cdf(r,2),"Under 2.5 in this game",(a,b)=>a+b<=2);
-  else if(r<2.25)gl(cdf(r,3),"Under 3.5 in this game",(a,b)=>a+b<=3);
+  else if(r<2.33)gl(cdf(r,3),"Under 3.5 in this game",(a,b)=>a+b<=3);
   else if(r<2.6)gl(cdf(r,4),"Under 4.5 in this game",(a,b)=>a+b<=4);
   if(m.btts>=.60)out.push({p:m.btts,t:"Both teams to score: YES",k:"BTTS",c:"",ev:(a,b)=>a>0&&b>0});
   else if(1-m.btts>=.60)out.push({p:1-m.btts,t:"Both teams to score: NO",k:"BTTS",c:"",ev:(a,b)=>!(a>0&&b>0)});
