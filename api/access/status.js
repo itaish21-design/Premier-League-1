@@ -10,7 +10,7 @@ module.exports = async (req, res) => {
     let blocked = false;
     if (user) {
       const r = await sa.admin().from("free_trial_registry").select("is_blocked").eq("email", user.email.trim().toLowerCase()).maybeSingle();
-      if (r.error) throw new Error("access check failed");
+      if (r.error) throw new Error("free_trial_registry: " + r.error.message);
       blocked = !!(r.data && r.data.is_blocked);
     }
     res.status(200).json({
