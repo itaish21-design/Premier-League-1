@@ -1,1 +1,4 @@
-{ "functions": { "api/gameweek.js": { "includeFiles": "index.html" } } }
+{ "functions": {
+  "api/gameweek.js": { "includeFiles": "index.html" },
+  "api/picks/live.js": { "includeFiles": "index.html" }
+} }

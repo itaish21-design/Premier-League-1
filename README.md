@@ -31,3 +31,12 @@ from football-data.org through a small server function (`api/gameweek.js`). Odds
 - A 429 answer stops all calls until the reset time and the last good data is served meanwhile.
 - Several people opening the site at once share one request. Vercel's cache also holds each answer.
 - Earlier seasons (head-to-head only) are fetched at most once a week and never when requests are short.
+
+## Phase 3: accounts and access
+1. Run `supabase/phase3.sql` in the Supabase SQL Editor.
+2. Supabase > Authentication: enable Email (with confirmation) and Google; set Site URL and Redirect URLs to your site address.
+3. Vercel: add `CRON_SECRET` (long random text). Upload all files, delete `api/account.js`, `lib/access.js`, `auth.js` and `login.html` if you uploaded the earlier version, then redeploy.
+4. Your own account: `insert into profiles(id,is_admin) select id,true from auth.users where email='you@example.com' on conflict (id) do update set is_admin=true;`
+5. After each gameweek:
+   `curl -X POST https://YOUR-SITE/api/admin/settle-gw -H "x-cron-secret: SECRET" -H "content-type: application/json" -d '{"settledGW":18,"singlesProfit":-1.2}'`
+6. Accounts: `select * from admin_account_overview;`

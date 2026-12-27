@@ -131,6 +131,58 @@ th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white
 </section>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script>
+(()=>{
+const real=window.fetch.bind(window),$=i=>document.getElementById(i);
+let st={};
+const ready=real("/api/access/status").then(r=>r.json()).then(s=>window.sb=supabase.createClient(s.supabase.url,s.supabase.anonKey));
+const headers=async()=>{try{const s=(await(await ready).auth.getSession()).data.session;return s?{Authorization:"Bearer "+s.access_token}:{}}catch(e){return{}}};
+const status=async()=>st=await(await real("/api/access/status",{headers:await headers()})).json();
+const btn=(t,f)=>`<button class="in" style="width:auto;margin:4px" onclick="${f}">${t}</button>`;
+window.fetch=async(u,o)=>{
+  if(!String(u).startsWith("/api/gameweek"))return real(u,o);
+  const r=await real(u,{...o,headers:await headers()});
+  if(r.status!==401&&r.status!==403)return r;
+  const{reason}=await r.json();await status();
+  const card=reason==="season_ended"?"The season has ended.":reason==="not_live"?"This gameweek isn’t open yet.":
+    `<b>Premier League match data, probabilities and statistical analytics</b><br>₪39 per 4 gameweeks. Your first gameweek is free, and free again if a trial gameweek ends in a loss on Singles.<br>`+
+    (st.isEligibleForFreeGw?btn("Start Free Gameweek","claimTrial()"):"")+btn("Subscribe (₪39 / 4 GWs)","alert('Payments are coming soon.')")+(reason==="logged_out"?btn("Sign In","openAuth()"):"");
+  return new Response(JSON.stringify({error:"<!--lock-->"+card}),{status:r.status});
+};
+window.openAuth=()=>{
+  let d=$("auth");
+  if(!d){
+    document.body.insertAdjacentHTML("beforeend",'<dialog id="auth" style="max-width:300px;border-radius:12px"><h2>Sign In / Sign Up</h2><input id="ae" type="email" placeholder="Email"><br><input id="ap" type="password" placeholder="Password"><br><button id="ain">Sign In</button> <button id="aup">Sign Up</button> <button id="ag">Google</button> <button id="ax">Close</button><p id="am"></p></dialog>');
+    d=$("auth");
+    const cred=()=>({email:$("ae").value,password:$("ap").value}),done=(e,t)=>{if(e)$("am").textContent=e.message;else if(t)$("am").textContent=t;else location.reload()};
+    $("ain").onclick=async()=>{await ready;done((await sb.auth.signInWithPassword(cred())).error)};
+    $("aup").onclick=async()=>{await ready;done((await sb.auth.signUp({...cred(),options:{emailRedirectTo:location.origin}})).error,"Check your email to confirm.")};
+    $("ag").onclick=async()=>{await ready;sb.auth.signInWithOAuth({provider:"google",options:{redirectTo:location.origin}})};
+    $("ax").onclick=()=>d.close();
+  }
+  d.showModal();
+};
+window.claimTrial=async()=>{
+  const h=await headers();if(!h.Authorization)return openAuth();
+  const r=await real("/api/trial/claim",{method:"POST",headers:h});
+  if(r.ok)location.reload();else alert((await r.json()).error);
+};
+// Locked gameweek: keep the latest open one loaded, so Results stays public.
+window.showLock=async(n,msg)=>{
+  let p=n-1;while(p>13){try{if(!GWS[p])GWS[p]=await fetchGW(p);break}catch(e){p--}}
+  setGW0(p);$("gw").value=n;$("gwh").textContent="Gameweek "+n;
+  const h='<div class="match"><div class="none" style="padding:18px">'+msg+'</div></div>';
+  ["list","trk","bb"].forEach(k=>$(k).innerHTML=h);["tbl","sum","bsum","stat"].forEach(k=>{if($(k))$(k).innerHTML=""});
+};
+document.addEventListener("DOMContentLoaded",async()=>{
+  await ready;const{data}=await sb.auth.getSession(),nav=document.querySelector("nav"),a=document.createElement("a");
+  a.href="#";a.textContent=data.session?"Sign Out":"Sign In";
+  a.onclick=async e=>{e.preventDefault();if(data.session){await sb.auth.signOut();sessionStorage.clear();location.reload()}else openAuth()};
+  nav.appendChild(a);
+});
+})();
+</script>
 <script>
 const T12={"Brighton":[26,9,8,4,10,0],"Newcastle":[15,18,5,5,4,5],"Brentford":[20,11,8,5,3,5],"Man United":[14,23,5,14,5,8],
 "Hull City":[13,11,5,5,1,4],"Crystal Palace":[12,27,3,15,4,6],"Chelsea":[20,20,5,7,2,4],"Nottm Forest":[9,15,4,7,3,3],
@@ -781,6 +833,7 @@ async function setGW(n){
     GW=n;document.getElementById("gwh").textContent="Gameweek "+n;
     ["list","trk","res","bb"].forEach(k=>document.getElementById(k).innerHTML='<p class="sub">Loading gameweek '+n+'\u2026</p>');
     try{GWS[n]=await fetchGW(n)}catch(e){
+      if(e.message.startsWith("<!--lock-->")){await showLock(n,e.message);return}
       const msg='<div class="match"><div class="none" style="padding:18px">Couldn\u2019t load gameweek '+n+': '+e.message+' <button class="in" style="width:auto" onclick="setGW('+n+')">Try again</button></div></div>';
       ["list","trk","res","bb"].forEach(k=>document.getElementById(k).innerHTML=msg);return;
     }
