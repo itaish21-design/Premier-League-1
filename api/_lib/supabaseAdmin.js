@@ -19,7 +19,6 @@ async function getUserFromRequest(req) {
   return data.user || null;
 }
 async function checkAccess(userId, currentGW) {
-  async function checkAccess(userId, currentGW) {
   const s = await admin().from("app_season_config").select("is_season_ended").eq("season_id", "2026-27").maybeSingle();
   if (s.error) throw new Error("app_season_config: " + s.error.message);
   const isSeasonEnded = (s.data ? s.data.is_season_ended : false) || currentGW > 38;
@@ -33,9 +32,4 @@ async function checkAccess(userId, currentGW) {
   return { isSeasonEnded, hasAccess, profile };
 }
 
-    profile = p.data;
-  }
-  const hasAccess = !isSeasonEnded && !!profile && (profile.trial_gw === currentGW || profile.paid_gws_remaining > 0);
-  return { isSeasonEnded, hasAccess, profile };
-}
 module.exports = { admin, liveGW, getUserFromRequest, checkAccess, publicConfig: { url: URL_, anonKey: ANON } };
