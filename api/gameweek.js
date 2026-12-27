@@ -5,6 +5,7 @@
 const engine = require("../lib/engine.js");
 const cfg = require("../lib/config.js");
 const odds = require("../lib/odds.js");
+const access = require("./_lib/supabaseAdmin.js");
 const BASE = "https://api.football-data.org/v4";
 const state = { rl: { remaining: 10, resetAt: 0 }, cache: {}, inflight: {}, fail: {} };
 const _reset = () => { state.rl = { remaining: 10, resetAt: 0 }; state.cache = {}; state.inflight = {}; state.fail = {}; };
@@ -69,12 +70,22 @@ async function handler(req, res) {
     const n = parseInt((req.query || {}).n, 10);
     if (!(n >= 1 && n <= 38)) return res.status(400).json({ error: "n must be between 1 and 38" });
     const cur = await getCurrent(), all = cur.matches || [];
+    // Finished gameweeks stay public (Results page). Anything with an unplayed match needs access.
+    const open = all.some(m => m.matchday === n && !["FINISHED", "POSTPONED", "CANCELLED"].includes(m.status));
+    if (open && !req.internal) {
+      res.setHeader("Cache-Control", "private, no-store");
+      const user = await access.getUserFromRequest(req);
+      if (!user) return res.status(401).json({ error: "locked", reason: "logged_out" });
+      const a = await access.checkAccess(user.id, n);
+      if (!a.hasAccess || n !== access.liveGW(all))
+        return res.status(403).json({ error: "locked", reason: a.isSeasonEnded ? "season_ended" : a.hasAccess ? "not_live" : "locked" });
+    }
     const hist = await getHistory();
     const data = engine.buildGameweek(all, n, hist, cfg, Date.now());
     const useOdds = n >= cfg.oddsFromGameweek;
     if (useOdds) Object.assign(data, await odds.forGameweek(all, n, data, cfg, Date.now()));
     const ttl = useOdds ? odds.cdnSeconds(all, n, data, Date.now()) : engine.busy(all, Date.now()) ? 60 : 900;
-    res.setHeader("Cache-Control", `public, s-maxage=${ttl}, stale-while-revalidate=60`);
+    res.setHeader("Cache-Control", open ? "private, no-store" : `public, s-maxage=${ttl}, stale-while-revalidate=60`);
     return res.status(200).json(data);
   } catch (e) {
     if (e.code === "RATE") { res.setHeader("Retry-After", "30"); return res.status(503).json({ error: "Rate limit protection: please try again in about 30 seconds." }); }
@@ -84,3 +95,4 @@ async function handler(req, res) {
 module.exports = handler;
 module.exports._reset = _reset;
 module.exports._state = state;
+module.exports.getCurrent = getCurrent;
