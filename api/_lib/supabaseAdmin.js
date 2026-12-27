@@ -19,13 +19,20 @@ async function getUserFromRequest(req) {
   return data.user || null;
 }
 async function checkAccess(userId, currentGW) {
-  const s = await admin().from("app_season_config").select("is_season_ended").eq("season_id", "2026-27").single();
-  if (s.error) throw new Error("access check failed");
-  const isSeasonEnded = s.data.is_season_ended || currentGW > 38;
+  async function checkAccess(userId, currentGW) {
+  const s = await admin().from("app_season_config").select("is_season_ended").eq("season_id", "2026-27").maybeSingle();
+  if (s.error) throw new Error("app_season_config: " + s.error.message);
+  const isSeasonEnded = (s.data ? s.data.is_season_ended : false) || currentGW > 38;
   let profile = null;
   if (userId) {
     const p = await admin().from("profiles").select("*").eq("id", userId).maybeSingle();
-    if (p.error) throw new Error("access check failed");
+    if (p.error) throw new Error("profiles: " + p.error.message);
+    profile = p.data;
+  }
+  const hasAccess = !isSeasonEnded && !!profile && (profile.trial_gw === currentGW || profile.paid_gws_remaining > 0);
+  return { isSeasonEnded, hasAccess, profile };
+}
+
     profile = p.data;
   }
   const hasAccess = !isSeasonEnded && !!profile && (profile.trial_gw === currentGW || profile.paid_gws_remaining > 0);
