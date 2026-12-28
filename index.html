@@ -225,8 +225,8 @@ function picks(m){
   const gl=(p,t,ev)=>out.push({p,d:r.toFixed(2),t,k:"Goal line (result score)",c:"",ev});
   if(r>3.15)gl(1-cdf(r,2),"Over 2.5 in this game",(a,b)=>a+b>=3);
   else if(r>2.82)gl(1-cdf(r,1),"Over 1.5 in this game",(a,b)=>a+b>=2);
-  else if(r<1.92)gl(cdf(r,2),"Under 2.5 in this game",(a,b)=>a+b<=2);
-  else if(r<2.25)gl(cdf(r,3),"Under 3.5 in this game",(a,b)=>a+b<=3);
+  else if(r<1.9)gl(cdf(r,2),"Under 2.5 in this game",(a,b)=>a+b<=2);
+  else if(r<2.21)gl(cdf(r,3),"Under 3.5 in this game",(a,b)=>a+b<=3);
   else if(r<2.6)gl(cdf(r,4),"Under 4.5 in this game",(a,b)=>a+b<=4);
   const call2=bttsCall(m);
   if(call2=="YES")out.push({p:m.btts,t:"Both teams to score: YES",k:"BTTS",c:"",ev:(a,b)=>a>0&&b>0});
