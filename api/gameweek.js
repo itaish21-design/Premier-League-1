@@ -63,6 +63,21 @@ async function getHistory() {
   return out;
 }
 
+// The first final score seen for a match is stored for good, so every visitor keeps the same result
+// even if football-data.org changes it later. Without Redis the live score is served as before.
+async function lockFinals(n, data) {
+  const key = "pledge:final:" + cfg.season + ":gw" + n;
+  try {
+    const flat = (await odds.redis("HGETALL", key)) || [], saved = {};
+    for (let i = 0; i < flat.length; i += 2) saved[flat[i]] = JSON.parse(flat[i + 1]);
+    for (const [H, A] of data.F) {
+      const id = H + "|" + A;
+      if (!saved[id] && data.final[H]) await odds.redis("HSETNX", key, id, JSON.stringify(data.final[H]));
+      if (saved[id]) data.final[H] = saved[id];
+    }
+  } catch (e) {}
+}
+
 async function handler(req, res) {
   try {
     if (!process.env.FOOTBALL_DATA_TOKEN) return res.status(500).json({ error: "FOOTBALL_DATA_TOKEN is not set in Vercel" });
@@ -71,6 +86,7 @@ async function handler(req, res) {
     const cur = await getCurrent(), all = cur.matches || [];
     const hist = await getHistory();
     const data = engine.buildGameweek(all, n, hist, cfg, Date.now());
+    await lockFinals(n, data);
     const useOdds = n >= cfg.oddsFromGameweek;
     if (useOdds) Object.assign(data, await odds.forGameweek(all, n, data, cfg, Date.now()));
     const ttl = useOdds ? odds.cdnSeconds(all, n, data, Date.now()) : engine.busy(all, Date.now()) ? 60 : 900;
