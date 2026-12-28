@@ -102,7 +102,7 @@ th,td{padding:8px 10px;text-align:left;border-bottom:1px solid var(--line);white
 <div class="panel"><div class="stat" id="stat"></div></div>
 <div id="list"></div>
 <div id="tbl"></div>
-<p class="foot">Expected goals for each team blend recent form (60%: each team’s latest 3 games 30%, games 4–5 27%, games 6–8 24%, all earlier games 19%; from Gameweek 16: 38%, 32%, 17%, 13%), last-3 venue form (30%) and head-to-head (10%, pulled toward 1.45 goals for the home side and 1.20 for the away side when few meetings exist). Fixed lines: winner at 59% or more; win-or-draw (double chance) when the team’s win plus draw chance is 74% or more from Gameweek 16, 78% before that (gap between the teams widened by 1.5 before win odds are worked out); BTTS YES at 60% or more, BTTS NO (from Gameweek 16) when the NO chance is 66% or more, or when one team’s defence place (1 = best) plus the other team’s attack place (1 = worst) is less than 9. Goal lines use OU score = H + A − 0.15 × max(0, 0.80 − min(H, A)): Under 2.5 below 1.92, Under 3.5 below 2.25, Under 4.5 below 2.60, no call to 2.82, Over 1.5 to 3.15, Over 2.5 above 3.15. Badges are simple club-colour shields, not official crests. European clubs: 7% of their attack and defence ratings comes from their European league-phase form (latest 2 matchdays 60%, earlier 40%), and a team coming off an away European match gets −2% attack and +2% goals conceded. These are estimates from a small sample of matches, not guarantees.</p>
+<p class="foot">Expected goals for each team blend recent form (60%: each team’s latest 3 games 30%, games 4–5 27%, games 6–8 24%, all earlier games 19%; from Gameweek 16: 38%, 32%, 17%, 13%), last-3 venue form (30%) and head-to-head (10%, pulled toward 1.45 goals for the home side and 1.20 for the away side when few meetings exist). Fixed lines: winner at 59% or more; win-or-draw (double chance) when the team’s win plus draw chance is 74% or more from Gameweek 16, 78% before that (gap between the teams widened by 1.5 before win odds are worked out); BTTS YES at 60% or more, BTTS NO (from Gameweek 16) when the NO chance is 66% or more, or when one team’s defence place (1 = best) plus the other team’s attack place (1 = worst) is less than 9 (less than 7 from Gameweek 18). Goal lines use OU score = H + A − 0.15 × max(0, 0.80 − min(H, A)): Under 2.5 below 1.92, Under 3.5 below 2.25, Under 4.5 below 2.60, no call to 2.82, Over 1.5 to 3.15, Over 2.5 above 3.15. Badges are simple club-colour shields, not official crests. European clubs: 7% of their attack and defence ratings comes from their European league-phase form (latest 2 matchdays 60%, earlier 40%), and a team coming off an away European match gets −2% attack and +2% goals conceded. These are estimates from a small sample of matches, not guarantees.</p>
 </section>
 
 <section id="v-track" hidden>
@@ -150,16 +150,19 @@ const TW=[.30,.27,.24,.19];
 // From Gameweek 16 the latest 5 games weigh more (70% of the recency part instead of 57%): latest 3 38%, games 4–5 32%, games 6–8 17%, all earlier 13%.
 const TW5=[.38,.32,.17,.13];
 const twFor=gd=>gd&&gd.matchday>=16?TW5:TW;
+// Over/Under and BTTS only, from Gameweek 18: a gentler decay across the same four tiers. Result markets keep twFor.
+const TW_TOTALS_GW18=[.3,.2667,.2333,.2];
+const totalsTW=gd=>gd&&gd.matchday>=18?TW_TOTALS_GW18:twFor(gd);
 // Recency-weighted goals per game from each team’s match-by-match results (newest first): latest 3 games 30%, games 4–5 27%, games 6–8 24%, all earlier games 19%.
 // With per-game results (gd.games, newest first) the exact tiers are used; with only last-5 and season totals, last 5 = 70% and earlier = 30%.
-function rec(gd,t,i){
-  const TW=twFor(gd),g=gd.games&&gd.games[t];
+function rec(gd,t,i,W){
+  const TW=W||twFor(gd),g=gd.games&&gd.games[t];
   if(g){let num=0,den=0;[g.slice(0,3),g.slice(3,5),g.slice(5,8),g.slice(8)].forEach((x,k)=>{if(x.length){num+=TW[k]*x.reduce((s,y)=>s+y[i],0)/x.length;den+=TW[k]}});return num/den}
   const v=gd.T[t],N=gd.played;return (TW[0]+TW[1])*v[2+i]/5+(TW[2]+TW[3])*(v[i]-v[2+i])/(N-5);
 }
 // Team rating: domestic (recency tiers + last-3 venue, 2:1) blended 93/7 with European form; −2% attack / +2% conceded after an away European match.
-function rate(gd,t,i,vi){
-  const dom=(.30*rec(gd,t,i)+.15*gd.T[t][vi]/3)/.45,e=gd.euro&&gd.euro[t];
+function rate(gd,t,i,vi,W){
+  const dom=(.30*rec(gd,t,i,W)+.15*gd.T[t][vi]/3)/.45,e=gd.euro&&gd.euro[t];
   if(!e)return dom;
   const v=.93*dom+.07*(i==0?e.a:e.d);
   return gd.fat&&gd.fat.includes(t)?v*(i==0?.98:1.02):v;
@@ -188,16 +191,19 @@ function h2hDouble(gd,H,A){
 // across the teams in the gameweek, using the same ratings as the model. If the two places add up to less than 9, BTTS NO. Earlier gameweeks keep the old 60% rule.
 const NO_FROM=16;
 function noRule(gd,H,A){
-  const ts=Object.keys(gd.T),att=t=>rate(gd,t,0,4),def=t=>rate(gd,t,1,5);
+  const ts=Object.keys(gd.T),W=totalsTW(gd),att=t=>rate(gd,t,0,4,W),def=t=>rate(gd,t,1,5,W);
   const place=(fn,t)=>1+ts.filter(x=>fn(x)<fn(t)).length;
-  return place(def,H)+place(att,A)<9||place(def,A)+place(att,H)<9;
+  const max=gd.matchday>=18?7:9; // from Gameweek 18 the two places must add up to less than 7
+  return place(def,H)+place(att,A)<max||place(def,A)+place(att,H)<max;
 }
 function model(f,gd){
   const [H,A,n,gh,ga]=f,h=gd.T[H],a=gd.T[A];
   // Head-to-head weight stays at the usual 10%, but counts double (20%) when BOTH teams are very high scoring AND high conceding, or both very low scoring AND low conceding.
   const wh2h=h2hDouble(gd,H,A)?.20:.10,wt=(1-wh2h)/2;
-  const lh=wt*rate(gd,H,0,4)+wt*rate(gd,A,1,5)+wh2h*(gh+4.35)/(n+3);
-  const la=wt*rate(gd,A,0,4)+wt*rate(gd,H,1,5)+wh2h*(ga+3.60)/(n+3);
+  const xg=W=>[wt*rate(gd,H,0,4,W)+wt*rate(gd,A,1,5,W)+wh2h*(gh+4.35)/(n+3),
+               wt*rate(gd,A,0,4,W)+wt*rate(gd,H,1,5,W)+wh2h*(ga+3.60)/(n+3)];
+  // lh/la drive the result markets; tlh/tla drive Over/Under, BTTS and the displayed expected goals (identical before Gameweek 18).
+  const [lh,la]=xg(twFor(gd)),[tlh,tla]=xg(totalsTW(gd));
   const mid=(lh+la)/2,wh=Math.max(.05,mid+SPREAD*(lh-mid)),wa=Math.max(.05,mid+SPREAD*(la-mid));
   let pH=0,pD=0,pA=0;
   for(let i=0;i<=10;i++)for(let j=0;j<=10;j++){const p=pmf(wh,i)*pmf(wa,j);if(i>j)pH+=p;else if(i==j)pD+=p;else pA+=p}
@@ -206,7 +212,7 @@ function model(f,gd){
   const fH=formFactor(formGap(gd,H)),fA=formFactor(formGap(gd,A));
   pH*=fH;pA*=fA;s=pH+pD+pA;pH/=s;pD/=s;pA/=s;
   const byRank=gd.matchday>=NO_FROM,dcMin=gd.matchday>=NO_FROM?.74:.78,no=byRank&&noRule(gd,H,A);
-  return{H,A,dcMin,byRank,no,res:lh+la-.15*Math.max(0,.8-Math.min(lh,la)),lh,la,pH,pD,pA,btts:(1-Math.exp(-lh))*(1-Math.exp(-la))};
+  return{H,A,dcMin,byRank,no,res:tlh+tla-.15*Math.max(0,.8-Math.min(tlh,tla)),lh:tlh,la:tla,pH,pD,pA,btts:(1-Math.exp(-tlh))*(1-Math.exp(-tla))};
 }
 const bttsCall=m=>m.no?"NO":m.btts>=.60?"YES":1-m.btts>=(m.byRank?.66:.60)-1e-9?"NO":"";
 function picks(m){
@@ -339,7 +345,7 @@ document.addEventListener("click",e=>{
   const v=inp.value.trim();
   if(!(parseFloat(v)>1)){b.textContent="Enter odds above 1";setTimeout(()=>{b.textContent="Confirm"},1800);inp.focus();return}
   ST.odds[id]=String(parseFloat(v));if(ST.draft)delete ST.draft[id];
-  save();renderTrack();renderBuilders();updateResults();
+  save();renderTrack();renderBuilders();updateResults();applyLocks();
 });
 document.addEventListener("input",e=>{
   const t=e.target;if(t.disabled||(t.closest&&t.closest(".mctl")))return;
@@ -635,7 +641,13 @@ function updateBuilders(){
   window.BP=profit;window.BSP=cum;window.POTB=(potRows(bbStats).pop()||{f:1}).f-1;
   document.getElementById("bsum").innerHTML=`<div><b class="${cl(cum)}">${fmt2(cum)}</b>Builder season profit (units)</div><div><b class="${cl(profit)}">${fmt2(profit)}</b>This gameweek</div>${live?`<div><b class="${cl(profit+leftWin)}">${fmt2(profit+leftWin)}${roiTag(profit+leftWin,settled+left)}</b>Possible winnings</div><div><b class="${cl(profit-left)}">${fmt2(profit-left)}${roiTag(profit-left,settled+left)}</b>Possible losing</div>`:""}<div><b class="${cs(window.POTB||0)}">${pct(window.POTB||0)}</b>Profit on time (weekly ROI compounded)</div><div><b>${settled}/${ms.length}</b>Builders settled</div><div><b>${settled?Math.round(won/settled*100)+"%":"–"}</b>Hit rate</div><div><b>${settled?(profit/settled*100>0?"+":"")+(profit/settled*100).toFixed(0)+"%":"–"}</b>ROI this gameweek (profit ÷ staked)</div>`;
 }
-function applyLocks(){document.querySelectorAll("[data-s]").forEach(q=>{const h=q.dataset.s,fin=GD&&GD.final&&GD.final[h],ko=GD&&GD.KO&&GD.KO[h]?new Date(GD.KO[h][2]||(GD.KO[h][0]+"+02:00")).getTime()+135*60000:0;q.disabled=!!fin||Date.now()<ko;q.title=fin?"Final result, locked":Date.now()<ko?"Opens 2h15 after kickoff":""});document.querySelectorAll('[data-o^="BB|"]').forEach(q=>{const h=q.dataset.o.split("|")[1],fin=GD&&GD.final&&GD.final[h];q.disabled=!!fin;q.title=fin?"Bet builder odds are locked once the match is final":""});lockEnded()}
+function applyLocks(){document.querySelectorAll("[data-s]").forEach(q=>{const h=q.dataset.s,fin=GD&&GD.final&&GD.final[h],ko=GD&&GD.KO&&GD.KO[h]?new Date(GD.KO[h][2]||(GD.KO[h][0]+"+02:00")).getTime()+135*60000:0;q.disabled=!!fin||Date.now()<ko;q.title=fin?"Final result, locked":Date.now()<ko?"Opens 2h15 after kickoff":""});document.querySelectorAll('[data-o^="BB|"]').forEach(q=>{const h=q.dataset.o.split("|")[1],fin=GD&&GD.final&&GD.final[h];q.disabled=!!fin;q.title=fin?"Bet builder odds are locked once the match is final":""});lockEnded();lockButtons()}
+function lockButtons(){
+  document.querySelectorAll("[data-lock]").forEach(b=>b.remove());
+  document.querySelectorAll('[data-s][data-i="1"]').forEach(q=>{const H=q.dataset.s;
+    if(q.disabled||!lockDue(GD,H))return;
+    q.insertAdjacentHTML("afterend",` <button type="button" class="in" style="width:auto;cursor:pointer" data-lock="${H}">Lock score</button>`)});
+}
 function lockedNow(g){if(!g||!g.unlockAt)return false;const u=Date.parse(g.unlockAt);return Date.now()<u||(g.generatedAt&&Date.parse(g.generatedAt)<u)}
 function refreshLocks(){for(const k of Object.keys(GWS)){const g=GWS[k];if(g&&g.unlockAt)g.pending=lockedNow(g)}}
 const OV15="Over 1.5 in this game",OV25="Over 2.5 in this game",UN35="Under 3.5 in this game",UN45="Under 4.5 in this game",BTTS="Both teams to score: YES";
@@ -732,7 +744,29 @@ const koMs=(d,h)=>new Date(d.KO[h][2]||(d.KO[h][0]+"+02:00")).getTime();
 function gwEnded(d,extra){if(!d||!d.KO||!d.F||!d.F.length)return false;let last=0;for(const f of d.F){if(!d.KO[f[0]])return false;last=Math.max(last,koMs(d,f[0]))}return Date.now()>=last+(135+(extra||0))*60000}
 // Once finished, the exact tips are saved in this browser (pl-frozen-gwN) and used from then on, so they can never be added, removed or changed.
 const gwStarted=d=>!!(d&&d.KO&&d.F&&d.F.some(f=>d.KO[f[0]]&&Date.now()>=koMs(d,f[0])));
-function freezeGW(d,n){freezeGW0(d,n);keepPicks(d,n);keepYes(d,n)}
+function freezeGW(d,n){lockResults(d,n);freezeGW0(d,n);keepPicks(d,n);keepYes(d,n)}
+// From 2h15 after a match kicks off, its first recorded result is saved (pl-result-gwN) and always wins over later data,
+// so the score and every Won/Lost that follows from it can't change.
+const lockDue=(d,H)=>!!(d&&d.KO&&d.KO[H])&&Date.now()>=koMs(d,H)+135*60000;
+const fullScore=s=>!!s&&[s[0],s[1]].every(v=>v!==""&&v!=null);
+function lockResults(d,n){
+  if(!d||!d.F||!d.KO)return;
+  const k="pl-result-gw"+n;let saved={};
+  try{saved=JSON.parse(localStorage.getItem(k)||"{}")}catch(e){}
+  const final=Object.assign({},d.final);let added=false;
+  d.F.forEach(f=>{const H=f[0],id=H+"|"+f[1];
+    if(!lockDue(d,H))return;
+    if(saved[id])final[H]=saved[id];else if(fullScore(final[H])){saved[id]=final[H];added=true}});
+  d.final=final;
+  if(added)try{localStorage.setItem(k,JSON.stringify(saved))}catch(e){}
+}
+// A score typed by hand is locked with the button beside it, so a half-typed or mistyped score isn't locked by accident.
+function lockTyped(H){
+  const sc=ST.scores[H];if(!GD||!lockDue(GD,H)||!fullScore(sc))return;
+  GD.final=Object.assign({},GD.final,{[H]:sc.slice()});lockResults(GD,GW);
+  renderPicks();renderTrack();renderBuilders();renderResults();applyLocks();
+}
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("[data-lock]");if(b)lockTyped(b.dataset.lock)});
 function keepYes(d,n){
   const keep=(GW_PRESET[n]||{}).keepYes;if(!keep||!d||d.pending||!d.F)return;
   const saveT=T;try{T=d.T;d.F.filter(f=>keep.includes(f[0])).forEach(f=>{const m=model(f,d),t="Both teams to score: YES",pk=d.frozen&&d.frozen[m.H]!==undefined?d.frozen[m.H]:picks(m);
