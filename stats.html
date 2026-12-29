@@ -1,0 +1,86 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>My model numbers</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@700&display=swap">
+<style>
+:root{color-scheme:light;--bg:#f5f7f6;--card:#fff;--ink:#14231c;--mut:#5b6b63;--line:#d8e0dc;--pick:#d7f2df;--head:#0f5c3f}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--bg:#101814;--card:#17221d;--ink:#e8efeb;--mut:#9bada4;--line:#2b3a33;--pick:#1f4a33;--head:#7fd6a9}}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Barlow,system-ui,sans-serif}
+main{max-width:1000px;margin:auto;padding:16px}
+h1,h2{font-family:"Barlow Semi Condensed",Barlow,sans-serif;color:var(--head);line-height:1.15}
+h1{font-size:30px;margin:8px 0}h2{font-size:23px;margin:34px 0 4px;border-bottom:3px solid var(--head)}
+p{color:var(--mut);margin:4px 0 10px;max-width:75ch}
+nav{display:flex;flex-wrap:wrap;gap:12px;align-items:center}a{color:var(--head)}select,button{font:inherit}
+.tw{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:8px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
+td.p{background:var(--pick);font-weight:600}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+</style></head><body><main>
+<h1>My model numbers</h1>
+<nav><label>Gameweek <select id="gw"></select></label><button id="rf">Refresh</button>
+<a href="#rank">Rankings</a><a href="#form">Team ratings</a><a href="#ou">Over/Under</a><a href="#btts">BTTS</a><a href="#win">Win and draw</a></nav>
+<p id="st" role="status"></p><div id="out"></div>
+</main><script>
+let M,EURO,gw;
+const $=i=>document.getElementById(i),f=x=>x.toFixed(2),pc=x=>(x*100).toFixed(1)+"%";
+const mark=v=>({v,p:1});
+const table=(h,rows)=>`<div class="tw"><table><thead><tr>${h.map(x=>`<th scope="col">${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>c&&c.p?`<td class="p">${c.v}</td>`:`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const sec=(id,title,text,body)=>`<section id="${id}"><h2>${title}</h2><p>${text}</p>${body}</section>`;
+// Reuse the live site's own formulas, so the two can't disagree.
+async function loadModel(){
+  const r=await fetch("/index.html",{cache:"no-store"});if(!r.ok)throw Error("couldn’t read the site’s index.html");
+  const s=await r.text(),a=s.indexOf("/*MODEL-START*/"),b=s.indexOf("/*MODEL-END*/"),eu=s.indexOf("const EU="),e2=s.indexOf("const EURO12=");
+  if(a<0||b<0||eu<0||e2<0)throw Error("the model wasn’t found in index.html");
+  const end=s.indexOf("\n",e2);
+  M=new Function(s.slice(a,b)+";return {model,picks,bttsCall,rec,rate,twFor,totalsTW,h2hDouble,formGap,formFactor,SPREAD}")();
+  EURO=new Function(s.slice(eu,end<0?undefined:end)+";return EURO12")();
+}
+async function getGW(n){
+  try{const l=JSON.parse(localStorage.getItem("pl-locked-gw"+n)||"null");if(l)return l}catch(e){}
+  const r=await fetch("/api/gameweek?n="+n,{cache:"no-store"});
+  if(!r.ok){let m="";try{m=(await r.json()).error}catch(e){}throw Error(m||"HTTP "+r.status)}
+  const d=await r.json();d.euro=d.euro||EURO;d.fat=d.fat||[];return d;
+}
+function render(d){
+  const teams=Object.keys(d.T),TT=M.totalsTW(d),RT=M.twFor(d);
+  const att=t=>M.rate(d,t,0,4,TT),def=t=>M.rate(d,t,1,5,TT);
+  const place=(fn,t)=>1+teams.filter(x=>fn(x)<fn(t)).length;
+  const limit=d.matchday>=18?7:9;
+  const rank=(title,fn,label,desc)=>`<div><h3>${title}</h3>${table(["Team","Place",label],[...teams].sort((a,b)=>desc?fn(b)-fn(a):fn(a)-fn(b)).map(t=>[t,place(fn,t),f(fn(t))]))}</div>`;
+  const rows=d.F.map(x=>{const [H,A]=x,m=M.model(x,d),P=M.picks(m);
+    const w=M.h2hDouble(d,H,A)?.2:.1,wt=(1-w)/2;
+    // result-market expected goals: same mix as the model, with the winner weights
+    const lh=wt*M.rate(d,H,0,4,RT)+wt*M.rate(d,A,1,5,RT)+w*(x[3]+4.35)/(x[2]+3);
+    const la=wt*M.rate(d,A,0,4,RT)+wt*M.rate(d,H,1,5,RT)+w*(x[4]+3.6)/(x[2]+3);
+    return{H,A,m,P,w,lh,la,name:H+" v "+A}});
+  const has=(r,t)=>r.P.some(x=>x.t==t);
+  const val=(r,c,t)=>has(r,t)?mark(c):c;
+  $("out").innerHTML=
+  sec("rank","Attack and defence rankings (BTTS NO)",`Attack place 1 = weakest attack. Defence place 1 = best defence. A BTTS NO is triggered when one side’s defence place plus the other side’s attack place is under ${limit}.`,
+    `<div class="two">${rank("Attacks (weakest first)",att,"Rating",false)}${rank("Defences (best first)",def,"Goals against rating",false)}</div>`)+
+  sec("form","Team ratings and statistics","Goals per game. Recent form is weighted by recency, venue is the last 3 venue games, and the rating combines them with any European adjustment.",
+    table(["Team","Scored, recent","Conceded, recent","Scored, venue","Conceded, venue","Attack rating","Defence rating","Attack (win markets)","Defence (win markets)"],
+      teams.sort().map(t=>[t,f(M.rec(d,t,0,TT)),f(M.rec(d,t,1,TT)),f(d.T[t][4]/3),f(d.T[t][5]/3),f(att(t)),f(def(t)),f(M.rate(d,t,0,4,RT)),f(M.rate(d,t,1,5,RT))])))+
+  sec("ou","Over/Under","Score = home xG + away xG − 0.15 × max(0, 0.80 − smaller xG). Above 3.15: Over 2.5. Above 2.82: Over 1.5. Below 1.92: Under 2.5. Below 2.25: Under 3.5. Below 2.60: Under 4.5. Highlighted cells are picks.",
+    table(["Match","Home xG","Away xG","OU score","Pick","Chance"],rows.map(r=>{const g=r.P.find(x=>x.k.startsWith("Goal"));return[r.name,f(r.m.lh),f(r.m.la),f(r.m.res),g?mark(g.t.replace(" in this game","")):"No pick",g?pc(g.p):"–"]})))+
+  sec("btts","Both teams to score",`Chance a side scores = 1 − e^(−xG). YES needs ${rows[0]?pc(rows[0].m.yesMin):""}. NO needs 66% (60% before Gameweek 16), or the ranking rule. The two “sum” columns are the ranking rule.`,
+    table(["Match","Home scores","Away scores","YES","NO","Home def + away att","Away def + home att","Call"],rows.map(r=>{const c=M.bttsCall(r.m),s1=place(def,r.H)+place(att,r.A),s2=place(def,r.A)+place(att,r.H),k=v=>r.m.byRank&&v<limit?mark(v):v;
+      return[r.name,pc(1-Math.exp(-r.m.lh)),pc(1-Math.exp(-r.m.la)),pc(r.m.btts),pc(1-r.m.btts),k(s1),k(s2),c?mark(c+(r.m.no?" (ranking)":"")):"No pick"]})))+
+  sec("win","Win and draw",`Expected goals use the winner weights, then the gap is multiplied by ${M.SPREAD}. A form multiplier adjusts each win chance. A winner needs 59%. If neither side has it, win or draw needs ${rows[0]?pc(rows[0].m.dcMin):""}.`,
+    table(["Match","Home xG","Away xG","H2H weight","Home form gap","Away form gap","Home multiplier","Away multiplier","Home win","Draw","Away win","Home or draw","Away or draw"],rows.map(r=>{const gh=M.formGap(d,r.H),ga=M.formGap(d,r.A),m=r.m;
+      return[r.name,f(r.lh),f(r.la),r.w*100+"%",f(gh),f(ga),f(M.formFactor(gh)),f(M.formFactor(ga)),val(r,pc(m.pH),r.H+" to win"),pc(m.pD),val(r,pc(m.pA),r.A+" to win"),val(r,pc(m.pH+m.pD),r.H+" to win or draw"),val(r,pc(m.pA+m.pD),r.A+" to win or draw")]})));
+}
+let req=0;
+async function load(){
+  const n=gw,id=++req;$("st").textContent="Loading Gameweek "+n+"…";$("out").innerHTML="";
+  try{await loadModel();const d=await getGW(n);if(id!==req)return;
+    if(d.pending){$("st").textContent="Gameweek "+n+" isn’t open yet.";return}
+    render(d);$("st").textContent="Gameweek "+n+", updated "+new Date().toLocaleTimeString("en-GB")+". These are calculated from the current data; tips already locked on the site can differ.";
+  }catch(e){if(id===req)$("st").textContent="Couldn’t load Gameweek "+n+": "+e.message+". Press Refresh to try again."}
+}
+for(let i=14;i<=38;i++)$("gw").add(new Option(i,i));
+try{gw=+localStorage.getItem("pledge-gw2")}catch(e){}
+if(!(gw>=14))gw=19;$("gw").value=gw;
+$("gw").onchange=e=>{gw=+e.target.value;load()};$("rf").onclick=load;
+load();setInterval(load,86400000);
+</script></body></html>
