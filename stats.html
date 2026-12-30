@@ -18,7 +18,7 @@ td.p{background:var(--pick);font-weight:600}
 </style></head><body><main>
 <h1>My model numbers</h1>
 <nav><label>Gameweek <select id="gw"></select></label><button id="rf">Refresh</button>
-<a href="#rank">Rankings</a><a href="#form">Team ratings</a><a href="#ou">Over/Under</a><a href="#btts">BTTS</a><a href="#win">Win and draw</a></nav>
+<a href="#overall">Team rankings</a><a href="#rank">Rankings</a><a href="#form">Team ratings</a><a href="#ou">Over/Under</a><a href="#btts">BTTS</a><a href="#win">Win and draw</a></nav>
 <p id="st" role="status"></p><div id="out"></div>
 </main><script>
 let M,EURO,gw;
@@ -32,7 +32,7 @@ async function loadModel(){
   const s=await r.text(),a=s.indexOf("/*MODEL-START*/"),b=s.indexOf("/*MODEL-END*/"),eu=s.indexOf("const EU="),e2=s.indexOf("const EURO12=");
   if(a<0||b<0||eu<0||e2<0)throw Error("the model wasn’t found in index.html");
   const end=s.indexOf("\n",e2);
-  M=new Function(s.slice(a,b)+";return {model,picks,bttsCall,rec,rate,twFor,totalsTW,h2hDouble,formGap,formFactor,SPREAD}")();
+  M=new Function(s.slice(a,b)+";return {model,picks,bttsCall,rec,rate,twFor,totalsTW,h2hDouble,formGap,formFactor,SPREAD,overall,venue}")();
   EURO=new Function(s.slice(eu,end<0?undefined:end)+";return EURO12")();
 }
 async function getGW(n){
@@ -55,12 +55,18 @@ function render(d){
     return{H,A,m,P,w,lh,la,name:H+" v "+A}});
   const has=(r,t)=>r.P.some(x=>x.t==t);
   const val=(r,c,t)=>has(r,t)?mark(c):c;
+  const all=[...new Set([...Object.keys(d.games||{}),...teams])],R={};all.forEach(t=>R[t]=M.overall(d,t));
+  const num=x=>Number.isFinite(x)?f(x):"–";
+  const pos=(t,k,low)=>R[t]?1+all.filter(x=>R[x]&&(low?R[x][k]<R[t][k]:R[x][k]>R[t][k])).length:"–";
+  const order=[...all].sort((a,b)=>(R[b]?R[b].score:-99)-(R[a]?R[a].score:-99));
   $("out").innerHTML=
+  sec("overall","Team rankings (best to worst)",`Overall = attack minus defence (goals per game), ignoring this week’s venue. ${d.matchday>=19?"Past scores are adjusted for opponent strength.":"No full opponent adjustment before Gameweek 19."} For attack and defence, rank 1 is best.`,
+    table(["Team","Rank","Overall","Attack","Attack rank","Defence","Defence rank"],order.map(t=>[t,pos(t,"score"),num(R[t]&&R[t].score),num(R[t]&&R[t].att),pos(t,"att"),num(R[t]&&R[t].def),pos(t,"def",true)])))+
   sec("rank","Attack and defence rankings (BTTS NO)",`Attack place 1 = weakest attack. Defence place 1 = best defence. A BTTS NO is triggered when one side’s defence place plus the other side’s attack place is under ${limit}.`,
     `<div class="two">${rank("Attacks (weakest first)",att,"Rating",false)}${rank("Defences (best first)",def,"Goals against rating",false)}</div>`)+
   sec("form","Team ratings and statistics","Goals per game. Recent form is weighted by recency, venue is the last 3 venue games, and the rating combines them with any European adjustment.",
     table(["Team","Scored, recent","Conceded, recent","Scored, venue","Conceded, venue","Attack rating","Defence rating","Attack (win markets)","Defence (win markets)"],
-      teams.sort().map(t=>[t,f(M.rec(d,t,0,TT)),f(M.rec(d,t,1,TT)),f(d.T[t][4]/3),f(d.T[t][5]/3),f(att(t)),f(def(t)),f(M.rate(d,t,0,4,RT)),f(M.rate(d,t,1,5,RT))])))+
+      teams.sort().map(t=>[t,f(M.rec(d,t,0,TT)),f(M.rec(d,t,1,TT)),f(M.venue(d,t,0,4)/3),f(M.venue(d,t,1,5)/3),f(att(t)),f(def(t)),f(M.rate(d,t,0,4,RT)),f(M.rate(d,t,1,5,RT))])))+
   sec("ou","Over/Under","Score = home xG + away xG − 0.15 × max(0, 0.80 − smaller xG). Above 3.15: Over 2.5. Above 2.82: Over 1.5. Below 1.92: Under 2.5. Below 2.25: Under 3.5. Below 2.60: Under 4.5. Highlighted cells are picks.",
     table(["Match","Home xG","Away xG","OU score","Pick","Chance"],rows.map(r=>{const g=r.P.find(x=>x.k.startsWith("Goal"));return[r.name,f(r.m.lh),f(r.m.la),f(r.m.res),g?mark(g.t.replace(" in this game","")):"No pick",g?pc(g.p):"–"]})))+
   sec("btts","Both teams to score",`Chance a side scores = 1 − e^(−xG). YES needs ${rows[0]?pc(rows[0].m.yesMin):""}. NO needs 66% (60% before Gameweek 16), or the ranking rule. The two “sum” columns are the ranking rule.`,
