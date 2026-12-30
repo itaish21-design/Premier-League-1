@@ -158,13 +158,17 @@ const totalsTW=gd=>gd&&gd.matchday>=18?TW_TOTALS_GW18:twFor(gd);
 // GW19+: each past score is adjusted for the opponent. Entries without an opponent (old snapshots) stay as they are.
 const ADJ_FROM=19,ADJ=new WeakMap();
 const clampF=x=>Math.min(1.4,Math.max(.7,x));
+const FORM_MIX=.35; // opponent strength: this share is recency-weighted form, the rest is the season average
+// Recency-weighted goals per game (newest first): latest 3, games 4–5, games 6–8, all earlier.
+function wavg(g,i,W){let num=0,den=0;[g.slice(0,3),g.slice(3,5),g.slice(5,8),g.slice(8)].forEach((x,k)=>{if(x.length){num+=W[k]*x.reduce((s,y)=>s+y[i],0)/x.length;den+=W[k]}});return num/den}
 function adjGames(gd,t){
   if(!(gd.matchday>=ADJ_FROM)||!gd.raw)return gd.games[t];
   let all=ADJ.get(gd);
   if(!all){
-    const tot={};let goals=0,n=0;
-    for(const k in gd.raw){const g=gd.raw[k],f=g.reduce((s,x)=>s+x[0],0),a=g.reduce((s,x)=>s+x[1],0);tot[k]=[f/g.length,a/g.length];goals+=f;n+=g.length}
-    const lg=goals/n,fac=(o,i)=>tot[o]&&lg?clampF(tot[o][i]/lg):1;
+    const str={},W=totalsTW(gd);
+    for(const k in gd.raw){const g=gd.raw[k];if(g.length)str[k]=[0,1].map(i=>FORM_MIX*wavg(g,i,W)+(1-FORM_MIX)*g.reduce((s,x)=>s+x[i],0)/g.length)}
+    const ks=Object.keys(str),lg=[0,1].map(i=>ks.reduce((s,k)=>s+str[k][i],0)/ks.length);
+    const fac=(o,i)=>str[o]&&lg[i]?clampF(str[o][i]/lg[i]):1;
     let b0=0,b1=0,a0=0,a1=0;all={};
     for(const k in gd.games)all[k]=gd.games[k].map(x=>{if(!x[2])return x;const y=[x[0]/fac(x[2],1),x[1]/fac(x[2],0),x[2],x[3]];b0+=x[0];b1+=x[1];a0+=y[0];a1+=y[1];return y});
     // rescale so the league-wide goal level (and the Over/Under thresholds) stays put
@@ -176,7 +180,9 @@ function adjGames(gd,t){
 // Total for the last 3 games at this fixture's venue (opponent-adjusted from GW19).
 function venue(gd,t,i,vi){
   if(gd.matchday>=ADJ_FROM&&gd.games&&gd.games[t]){
-    const home=gd.F.some(f=>f[0]===t),v=adjGames(gd,t).filter(x=>x[2]&&x[3]===home).slice(0,3);
+    // the last listed fixture, matching the one the server used for gd.T; no fixture means no venue
+    const fx=[...gd.F].reverse().find(f=>f[0]===t||f[1]===t);
+    const v=fx?adjGames(gd,t).filter(x=>x[2]&&x[3]===(fx[0]===t)).slice(0,3):[];
     if(v.length)return 3*v.reduce((s,x)=>s+x[i],0)/v.length;
   }
   return gd.T[t][vi];
@@ -190,7 +196,7 @@ function overall(gd,t){
 }
 function rec(gd,t,i,W){
   const TW=W||twFor(gd),g=gd.games&&gd.games[t]&&adjGames(gd,t);
-  if(g){let num=0,den=0;[g.slice(0,3),g.slice(3,5),g.slice(5,8),g.slice(8)].forEach((x,k)=>{if(x.length){num+=TW[k]*x.reduce((s,y)=>s+y[i],0)/x.length;den+=TW[k]}});return num/den}
+  if(g)return wavg(g,i,TW);
   const v=gd.T[t],N=gd.played;return (TW[0]+TW[1])*v[2+i]/5+(TW[2]+TW[3])*(v[i]-v[2+i])/(N-5);
 }
 // Team rating: domestic (recency tiers + last-3 venue, 2:1) blended 93/7 with European form; −2% attack / +2% conceded after an away European match.
