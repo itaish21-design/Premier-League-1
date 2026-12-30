@@ -155,14 +155,47 @@ const TW_TOTALS_GW18=[.3,.2667,.2333,.2];
 const totalsTW=gd=>gd&&gd.matchday>=18?TW_TOTALS_GW18:twFor(gd);
 // Recency-weighted goals per game from each team’s match-by-match results (newest first): latest 3 games 30%, games 4–5 27%, games 6–8 24%, all earlier games 19%.
 // With per-game results (gd.games, newest first) the exact tiers are used; with only last-5 and season totals, last 5 = 70% and earlier = 30%.
+// GW19+: each past score is adjusted for the opponent. Entries without an opponent (old snapshots) stay as they are.
+const ADJ_FROM=19,ADJ=new WeakMap();
+const clampF=x=>Math.min(1.4,Math.max(.7,x));
+function adjGames(gd,t){
+  if(!(gd.matchday>=ADJ_FROM)||!gd.raw)return gd.games[t];
+  let all=ADJ.get(gd);
+  if(!all){
+    const tot={};let goals=0,n=0;
+    for(const k in gd.raw){const g=gd.raw[k],f=g.reduce((s,x)=>s+x[0],0),a=g.reduce((s,x)=>s+x[1],0);tot[k]=[f/g.length,a/g.length];goals+=f;n+=g.length}
+    const lg=goals/n,fac=(o,i)=>tot[o]&&lg?clampF(tot[o][i]/lg):1;
+    let b0=0,b1=0,a0=0,a1=0;all={};
+    for(const k in gd.games)all[k]=gd.games[k].map(x=>{if(!x[2])return x;const y=[x[0]/fac(x[2],1),x[1]/fac(x[2],0),x[2],x[3]];b0+=x[0];b1+=x[1];a0+=y[0];a1+=y[1];return y});
+    // rescale so the league-wide goal level (and the Over/Under thresholds) stays put
+    for(const k in all)for(const y of all[k])if(y[2]){y[0]*=a0?b0/a0:1;y[1]*=a1?b1/a1:1}
+    ADJ.set(gd,all);
+  }
+  return all[t];
+}
+// Total for the last 3 games at this fixture's venue (opponent-adjusted from GW19).
+function venue(gd,t,i,vi){
+  if(gd.matchday>=ADJ_FROM&&gd.games&&gd.games[t]){
+    const home=gd.F.some(f=>f[0]===t),v=adjGames(gd,t).filter(x=>x[2]&&x[3]===home).slice(0,3);
+    if(v.length)return 3*v.reduce((s,x)=>s+x[i],0)/v.length;
+  }
+  return gd.T[t][vi];
+}
+// Venue-neutral rating for the league table: recency-weighted attack minus defence, with the European blend.
+function overall(gd,t){
+  if(!(gd.games&&gd.games[t]&&gd.games[t].length))return null;
+  const W=totalsTW(gd),e=gd.euro&&gd.euro[t];
+  const one=(i,k)=>{const v=rec(gd,t,i,W);return e?.93*v+.07*e[k]:v};
+  const att=one(0,"a"),def=one(1,"d");return{att,def,score:att-def};
+}
 function rec(gd,t,i,W){
-  const TW=W||twFor(gd),g=gd.games&&gd.games[t];
+  const TW=W||twFor(gd),g=gd.games&&gd.games[t]&&adjGames(gd,t);
   if(g){let num=0,den=0;[g.slice(0,3),g.slice(3,5),g.slice(5,8),g.slice(8)].forEach((x,k)=>{if(x.length){num+=TW[k]*x.reduce((s,y)=>s+y[i],0)/x.length;den+=TW[k]}});return num/den}
   const v=gd.T[t],N=gd.played;return (TW[0]+TW[1])*v[2+i]/5+(TW[2]+TW[3])*(v[i]-v[2+i])/(N-5);
 }
 // Team rating: domestic (recency tiers + last-3 venue, 2:1) blended 93/7 with European form; −2% attack / +2% conceded after an away European match.
 function rate(gd,t,i,vi,W){
-  const dom=(.30*rec(gd,t,i,W)+.15*gd.T[t][vi]/3)/.45,e=gd.euro&&gd.euro[t];
+  const dom=(.30*rec(gd,t,i,W)+.15*venue(gd,t,i,vi)/3)/.45,e=gd.euro&&gd.euro[t];
   if(!e)return dom;
   const v=.93*dom+.07*(i==0?e.a:e.d);
   return gd.fat&&gd.fat.includes(t)?v*(i==0?.98:1.02):v;
