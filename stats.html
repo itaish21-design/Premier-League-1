@@ -14,6 +14,11 @@ table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
 th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
 th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
 td.p{background:var(--pick);font-weight:600}
+th button{all:unset;cursor:pointer;font-weight:700;display:block;width:100%}
+th button:hover{color:var(--head)}th button:focus-visible{outline:2px solid var(--head);outline-offset:2px}
+th button::after{content:" ↕";color:var(--mut);opacity:.5}
+th[aria-sort=ascending] button::after{content:" ▲";opacity:1}
+th[aria-sort=descending] button::after{content:" ▼";opacity:1}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
 </style></head><body><main>
 <h1>My model numbers</h1>
@@ -24,7 +29,7 @@ td.p{background:var(--pick);font-weight:600}
 let M,EURO,gw;
 const $=i=>document.getElementById(i),f=x=>x.toFixed(2),pc=x=>(x*100).toFixed(1)+"%";
 const mark=v=>({v,p:1});
-const table=(h,rows)=>`<div class="tw"><table><thead><tr>${h.map(x=>`<th scope="col">${x}</th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>c&&c.p?`<td class="p">${c.v}</td>`:`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+const table=(h,rows)=>`<div class="tw"><table><thead><tr>${h.map(x=>`<th scope="col"><button type="button">${x}</button></th>`).join("")}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map(c=>c&&c.p?`<td class="p">${c.v}</td>`:`<td>${c}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
 const sec=(id,title,text,body)=>`<section id="${id}"><h2>${title}</h2><p>${text}</p>${body}</section>`;
 // Reuse the live site's own formulas, so the two can't disagree.
 async function loadModel(){
@@ -76,12 +81,34 @@ function render(d){
     table(["Match","Home xG","Away xG","H2H weight","Home form gap","Away form gap","Home multiplier","Away multiplier","Home win","Draw","Away win","Home or draw","Away or draw"],rows.map(r=>{const gh=M.formGap(d,r.H),ga=M.formGap(d,r.A),m=r.m;
       return[r.name,f(r.lh),f(r.la),r.w*100+"%",f(gh),f(ga),f(M.formFactor(gh)),f(M.formFactor(ga)),val(r,pc(m.pH),r.H+" to win"),pc(m.pD),val(r,pc(m.pA),r.A+" to win"),val(r,pc(m.pH+m.pD),r.H+" to win or draw"),val(r,pc(m.pA+m.pD),r.A+" to win or draw")]})));
 }
+// Click a header to sort; click again to reverse. Choices survive reloads of the data.
+const sorts={};
+function sortTable(t,i,dir){
+  const val=r=>{const s=r.cells[i].textContent.trim();
+    if(s===""||s==="–"||s==="No pick")return null;
+    const n=parseFloat(s);return /^-?\d/.test(s)&&!isNaN(n)?n:s};
+  const body=t.tBodies[0];
+  body.append(...[...body.rows].sort((a,b)=>{const x=val(a),y=val(b);
+    if(x===null||y===null)return (x===null)-(y===null); // blanks always last
+    return dir*(typeof x=="number"&&typeof y=="number"?x-y:String(x).localeCompare(String(y)))}));
+  [...t.tHead.rows[0].cells].forEach((h,j)=>j===i?h.setAttribute("aria-sort",dir>0?"ascending":"descending"):h.removeAttribute("aria-sort"));
+}
+const tables=()=>[...$("out").querySelectorAll("table")];
+$("out").onclick=e=>{
+  const h=e.target.closest("th");if(!h)return;
+  const t=h.closest("table"),k=tables().indexOf(t),i=h.cellIndex,old=sorts[k];
+  // First click: names and ranks go low to high, other numbers high to low.
+  const s=t.tBodies[0].rows[0]?.cells[i].textContent.trim()||"";
+  const first=/^-?\d/.test(s)&&!/rank|place/i.test(h.textContent)?-1:1;
+  const dir=old&&old.i===i?-old.dir:first;
+  sorts[k]={i,dir};sortTable(t,i,dir);
+};
 let req=0;
 async function load(){
   const n=gw,id=++req;$("st").textContent="Loading Gameweek "+n+"…";$("out").innerHTML="";
   try{await loadModel();const d=await getGW(n);if(id!==req)return;
     if(d.pending){$("st").textContent="Gameweek "+n+" isn’t open yet.";return}
-    render(d);$("st").textContent="Gameweek "+n+", updated "+new Date().toLocaleTimeString("en-GB")+". These are calculated from the current data; tips already locked on the site can differ.";
+    render(d);tables().forEach((t,k)=>sorts[k]&&sortTable(t,sorts[k].i,sorts[k].dir));$("st").textContent="Gameweek "+n+", updated "+new Date().toLocaleTimeString("en-GB")+". These are calculated from the current data; tips already locked on the site can differ.";
   }catch(e){if(id===req)$("st").textContent="Couldn’t load Gameweek "+n+": "+e.message+". Press Refresh to try again."}
 }
 for(let i=14;i<=38;i++)$("gw").add(new Option(i,i));
