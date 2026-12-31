@@ -15,8 +15,6 @@ th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;whit
 th:first-child,td:first-child{text-align:left;position:sticky;left:0;background:var(--card)}
 td.p{background:var(--pick);font-weight:600}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
-#overall th{cursor:pointer;user-select:none}
-#overall th[aria-sort=ascending]::after{content:" ▲"}#overall th[aria-sort=descending]::after{content:" ▼"}
 </style></head><body><main>
 <h1>My model numbers</h1>
 <nav><label>Gameweek <select id="gw"></select></label><button id="rf">Refresh</button>
@@ -74,35 +72,16 @@ function render(d){
   sec("btts","Both teams to score",`Chance a side scores = 1 − e^(−xG). YES needs ${rows[0]?pc(rows[0].m.yesMin):""}. NO needs 66% (60% before Gameweek 16), or the ranking rule. The two “sum” columns are the ranking rule.`,
     table(["Match","Home scores","Away scores","YES","NO","Home def + away att","Away def + home att","Call"],rows.map(r=>{const c=M.bttsCall(r.m),s1=place(def,r.H)+place(att,r.A),s2=place(def,r.A)+place(att,r.H),k=v=>r.m.byRank&&v<limit?mark(v):v;
       return[r.name,pc(1-Math.exp(-r.m.lh)),pc(1-Math.exp(-r.m.la)),pc(r.m.btts),pc(1-r.m.btts),k(s1),k(s2),c?mark(c+(r.m.no?" (ranking)":"")):"No pick"]})))+
-  sec("win","Win and draw",`Expected goals use the winner weights, then the gap is multiplied by ${M.SPREAD}. A form multiplier adjusts each win chance. A winner needs 59%. If neither side has it, win or draw needs ${rows[0]?pc(rows[0].m.dcMin):""}.`,
+  sec("win","Win and draw",`Expected goals use the winner weights, then the gap is multiplied by ${M.SPREAD}. A form multiplier adjusts each win chance. A winner needs ${rows[0]?pc(rows[0].m.winMin):""}. If neither side has it, win or draw needs ${rows[0]?pc(rows[0].m.dcMin):""}.`,
     table(["Match","Home xG","Away xG","H2H weight","Home form gap","Away form gap","Home multiplier","Away multiplier","Home win","Draw","Away win","Home or draw","Away or draw"],rows.map(r=>{const gh=M.formGap(d,r.H),ga=M.formGap(d,r.A),m=r.m;
       return[r.name,f(r.lh),f(r.la),r.w*100+"%",f(gh),f(ga),f(M.formFactor(gh)),f(M.formFactor(ga)),val(r,pc(m.pH),r.H+" to win"),pc(m.pD),val(r,pc(m.pA),r.A+" to win"),val(r,pc(m.pH+m.pD),r.H+" to win or draw"),val(r,pc(m.pA+m.pD),r.A+" to win or draw")]})));
 }
-// Click a header in the rankings table to sort by it; click again to reverse. Missing values stay at the bottom.
-let sortBy=null;
-function sortRanks(){
-  const t=document.querySelector("#overall table");if(!t||!sortBy)return;
-  const {i,dir}=sortBy,body=t.tBodies[0];
-  const val=r=>{const x=r.cells[i].textContent;return i===0?x:x==="–"?null:+x};
-  body.append(...[...body.rows].sort((a,b)=>{const x=val(a),y=val(b);
-    if(x===null||y===null)return (x===null)-(y===null);
-    return dir*(i===0?x.localeCompare(y):x-y)}));
-  [...t.tHead.rows[0].cells].forEach((h,k)=>k===i?h.setAttribute("aria-sort",dir>0?"ascending":"descending"):h.removeAttribute("aria-sort"));
-}
-function pickSort(e){
-  const h=e.target.closest("#overall th");if(!h||(e.type==="keydown"&&e.key!=="Enter"&&e.key!==" "))return;
-  e.preventDefault();const i=h.cellIndex;
-  // first click: A–Z, rank 1 first, best value first (for Defence, lower is better)
-  sortBy={i,dir:sortBy&&sortBy.i===i?-sortBy.dir:(i===2||i===3?-1:1)};
-  sortRanks();
-}
-$("out").addEventListener("click",pickSort);$("out").addEventListener("keydown",pickSort);
 let req=0;
 async function load(){
   const n=gw,id=++req;$("st").textContent="Loading Gameweek "+n+"…";$("out").innerHTML="";
   try{await loadModel();const d=await getGW(n);if(id!==req)return;
     if(d.pending){$("st").textContent="Gameweek "+n+" isn’t open yet.";return}
-    render(d);document.querySelectorAll("#overall th").forEach(h=>h.tabIndex=0);sortRanks();$("st").textContent="Gameweek "+n+", updated "+new Date().toLocaleTimeString("en-GB")+". These are calculated from the current data; tips already locked on the site can differ.";
+    render(d);$("st").textContent="Gameweek "+n+", updated "+new Date().toLocaleTimeString("en-GB")+". These are calculated from the current data; tips already locked on the site can differ.";
   }catch(e){if(id===req)$("st").textContent="Couldn’t load Gameweek "+n+": "+e.message+". Press Refresh to try again."}
 }
 for(let i=14;i<=38;i++)$("gw").add(new Option(i,i));
