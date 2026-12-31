@@ -567,6 +567,8 @@ function gSVG(o){
     a.pts.concat(a.proj).forEach(p=>{g+=`<circle style="fill:${a.color};stroke:${a.color}" cx="${f(sx(p.x))}" cy="${f(sy(p.y))}" r="3.5" data-tip="${a.tip(p)}"/><circle class="hit" cx="${f(sx(p.x))}" cy="${f(sy(p.y))}" r="9" data-tip="${a.tip(p)}"/>`})});
   for(let i=1;i<pp.length;i++)g+=seg(from(pp[i-1]),pp[i]," f");
   for(let i=1;i<path.length;i++)g+=seg(from(path[i-1]),path[i],"");
+  if(o.restart){const starts=new Set(path.concat(...alt.map(a=>[a.from].concat(a.pts))).filter(p=>p.y<=-1+1e-9&&p.x<X1).map(p=>p.x));
+    starts.forEach(x=>{g+=`<circle cx="${f(sx(x))}" cy="${f(sy(0))}" r="4.5" style="fill:none;stroke:currentColor;stroke-width:2" data-tip="New line starts at 0%"/>`})}
   if(o.tip0)g+=dot(o0.x,o0.y,"fl",5,o.tip0);
   proj.forEach((p,i)=>{g+=dot(p.x,p.y,dir(from(pp[i]).y,p.y)+" f",4,tipP(p))});
   pts.forEach((p,i)=>{g+=dot(p.x,p.y,dir(from(path[i]).y,p.y),5,tipA(p))});
@@ -594,17 +596,20 @@ function renderGraph(){
   const lw=liveWeek();
   if(!rows.length&&!lw){box.innerHTML='<p class="sub">No settled '+(PM=="builder"?"bet builders":"bets")+' yet. The graph appears once a gameweek has results.</p>';return}
   const X0=11,X1=38,pts=rows.map(r=>({x:r.k,y:r.f-1})),cur=pts.length?pts[pts.length-1]:{x:X0,y:0},fc=cur.y+1,lost=rows.length?rows[rows.length-1].lost:0,lineStart=rows.reduce((a,r,i)=>i&&r.lost>rows[i-1].lost?rows[i-1].k:a,X0),n0=cur.x-lineStart;
+  // a restarted line gets no projection until it has NEW_LINE_MIN gameweeks: compounding one or two weeks to GW 38 wrecks the scale
+  const NEW_LINE_MIN=3,young=lineStart>X0&&n0<NEW_LINE_MIN;
   // projection: the multiplier at gameweek n is (multiplier so far)^((n-11)/(gameweeks played-11))
-  const weeks=modeWeeks(),rates=growthByType(weeks),proj=[];if(fc>0&&n0>0)for(let x=cur.x+1;x<=X1;x++)proj.push({x,y:project(fc,cur.x,x,rates)-1});
-  const end=proj.length?proj[proj.length-1].y:cur.y,growth=fc>0&&n0>0?(proj.length?Math.pow((1+end)/fc,1/proj.length):Math.pow(fc,1/n0))-1:null;
+  const weeks=modeWeeks(),rates=growthByType(weeks),proj=[];if(fc>0&&n0>0&&!young)for(let x=cur.x+1;x<=X1;x++)proj.push({x,y:project(fc,cur.x,x,rates)-1});
+  const end=proj.length?proj[proj.length-1].y:cur.y,growth=fc>0&&n0>0&&!young?(proj.length?Math.pow((1+end)/fc,1/proj.length):Math.pow(fc,1/n0))-1:null;
   // Scenario lines: the live gameweek's return is replaced by (profit + possible winnings or losses) / tips staked
   const scen=lw?ALT.map(a=>{
     const before=rows.filter(r=>r.k<lw.k),prior=before.length?before[before.length-1].f:1,base=prior>0?prior:1;
     const all=x=>{const n=x.settled+x.left;return[n?(x.profit+(a.key=="win"?x.leftWin:-x.left))/n:0,n]},roi=blend(all(lw.s),all(lw.b),modeOf(lw.k)),f=base*(1+roi);
     const done=x=>Object.assign({},x,{profit:x.profit+(a.key=="win"?x.leftWin:-x.left),settled:x.settled+x.left,bets:x.settled+x.left});
     const g=growthByType(weeks.filter(w=>w.k<lw.k).concat({k:lw.k,s:done(lw.s),b:done(lw.b)}));
-    const F=x=>{if(x<=X0)return 1;if(x<lw.k){let v=1;before.forEach(r=>{if(r.k<=x)v=r.f});return v}if(x==lw.k)return f;return f>0?project(f,lw.k,x,g):null};
-    const pj=[];if(f>0)for(let x=lw.k+1;x<=X1;x++)pj.push({x,y:F(x)-1});
+    const start=prior>0?before.reduce((v,r,i)=>i&&r.lost>before[i-1].lost?before[i-1].k:v,X0):lw.k-1,short=start>X0&&lw.k-start<NEW_LINE_MIN;
+    const F=x=>{if(x<=X0)return 1;if(x<lw.k){let v=1;before.forEach(r=>{if(r.k<=x)v=r.f});return v}if(x==lw.k)return f;return f>0&&!short?project(f,lw.k,x,g):null};
+    const pj=[];if(f>0&&!short)for(let x=lw.k+1;x<=X1;x++)pj.push({x,y:F(x)-1});
     const from=before.length?{x:before[before.length-1].k,y:prior-1}:{x:X0,y:0};
     return{...a,F,from,pts:[{x:lw.k,y:f-1}],proj:pj,tip:p=>`GW ${p.x} ${a.label.toLowerCase()}: ${pct(p.y)}`};
   }):[];
@@ -617,7 +622,7 @@ function renderGraph(){
    +`<div class="glg"><span><i class="up"></i><i class="dn"></i>Profit on time (green rising, red falling)</span><span><i class="up f"></i><i class="dn f"></i>Projection to GW 38</span>${scen.length?altLegend():""}</div>`
    +`<div class="sum"><div><b class="${cs(cur.y-lost)}">${pct(cur.y-lost)}</b>Profit on time, GW ${cur.x}</div><div><b class="${growth==null?"":cs(growth)}">${growth==null?"\u2013":pct(growth)}</b>Growth per gameweek (projection)</div><div><b class="${growth==null?"":cs(end-lost)}">${growth==null?"\u2013":pct(end-lost)}</b>Projected at GW 38</div></div>`
    ;
-  const F=x=>{if(x<=X0)return 1;if(x<=cur.x){let v=1;rows.forEach(r=>{if(r.k<=x)v=r.f});return v}return fc>0&&n0>0?project(fc,cur.x,x,rates):null};
+  const F=x=>{if(x<=X0)return 1;if(x<=cur.x){let v=1;rows.forEach(r=>{if(r.k<=x)v=r.f});return v}return fc>0&&n0>0&&!young?project(fc,cur.x,x,rates):null};
   const drawM=()=>{
     const num=v=>parseFloat(String(v).replace(",",".")),s=MG.gw,a=num(MG.amt),wk=num(MG.wk)>0?num(MG.wk):0,el=document.getElementById("mgraph"),fs=F(s);
     document.getElementById("mgv").textContent=s==X0?"GW 11 (season start)":"GW "+s+(s>cur.x?" (projected)":"");
