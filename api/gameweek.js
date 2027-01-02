@@ -10,6 +10,18 @@ const state = { rl: { remaining: 10, resetAt: 0 }, cache: {}, inflight: {}, fail
 const _reset = () => { state.rl = { remaining: 10, resetAt: 0 }; state.cache = {}; state.inflight = {}; state.fail = {}; };
 const rateErr = msg => Object.assign(new Error(msg), { code: "RATE" });
 
+// ?n=auto (used by the scheduled ping): the next gameweek that has not kicked off yet.
+function nextGameweek(all, now) {
+  const first = {};
+  for (const m of all) {
+    if (m.status === "POSTPONED" || m.status === "CANCELLED") continue;
+    const t = Date.parse(m.utcDate);
+    if (!(m.matchday in first) || t < first[m.matchday]) first[m.matchday] = t;
+  }
+  const next = Object.keys(first).map(Number).filter(g => first[g] > now).sort((a, b) => first[a] - first[b]);
+  return next.length ? next[0] : 38;
+}
+
 // One request to football-data.org, with rate-limit protection (free plan: 10 requests/minute).
 async function fd(path) {
   const now = Date.now();
@@ -81,16 +93,20 @@ async function lockFinals(n, data) {
 async function handler(req, res) {
   try {
     if (!process.env.FOOTBALL_DATA_TOKEN) return res.status(500).json({ error: "FOOTBALL_DATA_TOKEN is not set in Vercel" });
-    const n = parseInt((req.query || {}).n, 10);
+    const auto = (req.query || {}).n === "auto";
+    let n = parseInt((req.query || {}).n, 10);
+    if (auto) n = nextGameweek((await getCurrent()).matches || [], Date.now());
     if (!(n >= 1 && n <= 38)) return res.status(400).json({ error: "n must be between 1 and 38" });
     const cur = await getCurrent(), all = cur.matches || [];
     const hist = await getHistory();
     const data = engine.buildGameweek(all, n, hist, cfg, Date.now());
     await lockFinals(n, data);
+    try { if (await odds.fillScores(data, cfg, Date.now())) await lockFinals(n, data); }
+    catch (e) { data.scoreError = String(e.message || e); }
     const useOdds = n >= cfg.oddsFromGameweek;
     if (useOdds) Object.assign(data, await odds.forGameweek(all, n, data, cfg, Date.now()));
     const ttl = useOdds ? odds.cdnSeconds(all, n, data, Date.now()) : engine.busy(all, Date.now()) ? 60 : 900;
-    res.setHeader("Cache-Control", `public, s-maxage=${ttl}, stale-while-revalidate=60`);
+    res.setHeader("Cache-Control", auto ? "no-store" : `public, s-maxage=${ttl}, stale-while-revalidate=60`);
     return res.status(200).json(data);
   } catch (e) {
     if (e.code === "RATE") { res.setHeader("Retry-After", "30"); return res.status(503).json({ error: "Rate limit protection: please try again in about 30 seconds." }); }
